@@ -19,6 +19,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 const waLink = (text) => `https://wa.me/${INFO.clinic.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 
 let INFO;
+const solo = () => INFO.professionals.length === 1;
 
 // ---------- layout ----------
 function renderChrome() {
@@ -150,11 +151,11 @@ function pageAbout() {
   <section class="section"><div class="container split">
     <div class="imgs reveal">${img('https://images.unsplash.com/photo-1600948836101-f9ffda59d250?w=900&q=80&auto=format&fit=crop', 'Ambiente do estúdio')}${img('https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=600&q=80&auto=format&fit=crop', 'Detalhe do atendimento')}</div>
     <div class="reveal"><span class="eyebrow">A marca</span><h2>Um atelier dedicado ao <em class="it">olhar</em></h2><p class="lead" style="margin-top:1.4rem">${esc(c.about)}</p>
-      <div class="timeline"><div><b>${esc(c.founded)}</b><p>Nasce o atelier, com uma cadeira e um propósito: cílios naturais, saudáveis e duradouros.</p></div><div><b>${+c.founded + 3}</b><p>Ampliação do espaço e chegada do design de sobrancelhas e brow lamination.</p></div><div><b>Hoje</b><p>Uma equipe de especialistas certificadas e milhares de clientes encantadas.</p></div></div>
+      <div class="timeline"><div><b>${esc(c.founded)}</b><p>Nasce o atelier, com uma cadeira e um propósito: cílios naturais, saudáveis e duradouros.</p></div><div><b>${+c.founded + 3}</b><p>Ampliação do espaço e chegada do design de sobrancelhas e brow lamination.</p></div><div><b>Hoje</b><p>${solo() ? 'Atendimento exclusivo, feito pessoalmente pela fundadora, e milhares de clientes encantadas.' : 'Uma equipe de especialistas certificadas e milhares de clientes encantadas.'}</p></div></div>
     </div></div></section>
   <section class="section bg-rose"><div class="container">
-    <div class="section-head center"><span class="eyebrow">Equipe</span><h2>Nossas profissionais</h2></div>
-    <div class="grid g4">${INFO.professionals.map((p) => `<div class="team-card reveal"><div class="ph">${img(p.photo, p.name)}</div><h3>${esc(p.name)}</h3><div class="role">${esc(p.role_title || '')}</div><p>${esc(p.bio || '')}</p><div class="pills">${(p.specialties || []).map((s) => `<span class="pill">${esc(s)}</span>`).join('')}</div></div>`).join('')}</div>
+    <div class="section-head center"><span class="eyebrow">${solo() ? 'Quem cuida de você' : 'Equipe'}</span><h2>${solo() ? 'Atendimento exclusivo com a fundadora' : 'Nossas profissionais'}</h2></div>
+    <div class="grid ${solo() ? '' : 'g4'}" style="${solo() ? 'max-width:420px;margin:auto' : ''}">${INFO.professionals.map((p) => `<div class="team-card reveal"><div class="ph">${img(p.photo, p.name)}</div><h3>${esc(p.name)}</h3><div class="role">${esc(p.role_title || '')}</div><p>${esc(p.bio || '')}</p><div class="pills">${(p.specialties || []).map((s) => `<span class="pill">${esc(s)}</span>`).join('')}</div></div>`).join('')}</div>
   </div></section>
   <section class="section"><div class="container">
     <div class="section-head"><div><span class="eyebrow">Certificações</span><h2>Formação contínua</h2></div><p class="lead" style="max-width:44ch">Investimos constantemente em cursos nacionais e internacionais para oferecer as técnicas mais atuais.</p></div>
@@ -162,7 +163,7 @@ function pageAbout() {
   </div></section>
   <section class="section bg-rose"><div class="container">
     <div class="section-head center"><span class="eyebrow">Especialidades</span><h2>O que nos torna únicas</h2></div>
-    <div class="grid g3">${[['sparkle', 'Volume russo artesanal', 'Leques confeccionados à mão, fio a fio, para máximo volume com leveza.'], ['eye', 'Visagismo do olhar', 'Desenho personalizado considerando formato dos olhos, rosto e estilo.'], ['leaf', 'Saúde dos fios', 'Protocolos que preservam os cílios e sobrancelhas naturais.'], ['shield', 'Pele sensível', 'Adesivos e produtos específicos para quem tem sensibilidade.'], ['award', 'Equipe certificada', 'Profissionais com formação técnica e atualização constante.'], ['heart', 'Atendimento humano', 'Escuta atenta para entender o resultado que você deseja.']]
+    <div class="grid g3">${[['sparkle', 'Volume russo artesanal', 'Leques confeccionados à mão, fio a fio, para máximo volume com leveza.'], ['eye', 'Visagismo do olhar', 'Desenho personalizado considerando formato dos olhos, rosto e estilo.'], ['leaf', 'Saúde dos fios', 'Protocolos que preservam os cílios e sobrancelhas naturais.'], ['shield', 'Pele sensível', 'Adesivos e produtos específicos para quem tem sensibilidade.'], ['award', solo() ? 'Profissional certificada' : 'Equipe certificada', solo() ? 'Formação técnica e atualização constante em cursos nacionais e internacionais.' : 'Profissionais com formação técnica e atualização constante.'], ['heart', 'Atendimento humano', 'Escuta atenta para entender o resultado que você deseja.']]
       .map(([i, t, d]) => `<div class="feature reveal"><div class="ic">${icon(i)}</div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>
   </div></section>`;
 }
@@ -220,6 +221,8 @@ function pageBooking(params) {
 const STEPS = ['Procedimento', 'Profissional', 'Data e horário', 'Seus dados', 'Confirmação'];
 function renderBooking() {
   const root = $('#booking'); if (!root) return;
+  // uma única profissional: a etapa de escolha é pulada automaticamente
+  if (solo() && B.step === 2) { B.pro = INFO.professionals[0]; if (B._back) { B._back = false; B.step = 1; } else { B.step = 3; B.date = null; B.time = null; return loadDays(); } }
   const prosFor = INFO.professionals.filter((p) => !B.service || p.service_ids.includes(B.service.id));
   let body = '';
   if (B.step === 1) body = `<h3>Qual procedimento você deseja?</h3><div class="opt-grid">${INFO.services.map((s) => `<button class="opt ${B.service?.id === s.id ? 'sel' : ''}" data-svc="${s.id}">${img(s.photo, s.name)}<span><b>${esc(s.name)}</b><small>${dur(s.duration)} · ${brl(s.price)}</small></span></button>`).join('')}</div>`;
@@ -290,7 +293,7 @@ function bindBooking() {
   $$('[data-mon]').forEach((b) => b.onclick = () => { const [y, m] = B.month.split('-').map(Number); const d = new Date(y, m - 1 + +b.dataset.mon, 1); B.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; B.date = null; B.time = null; loadDays(); });
   const ph = $('#bp'); if (ph) ph.addEventListener('input', maskPhone);
   const form = $('#bkForm'); if (form) form.oninput = () => { B.form = { ...Object.fromEntries(new FormData(form)), lgpd: form.lgpd.checked }; };
-  $('#bkBack') && ($('#bkBack').onclick = () => { B.step--; renderBooking(); });
+  $('#bkBack') && ($('#bkBack').onclick = () => { B.step--; if (B.step === 2 && solo()) B._back = true; renderBooking(); });
   $('#bkNext') && ($('#bkNext').onclick = async () => {
     if (B.step === 4) return submitBooking();
     B.step++;

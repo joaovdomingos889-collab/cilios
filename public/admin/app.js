@@ -33,10 +33,9 @@ function renderLogin(msg = '') {
       <div id="loginMsg">${msg ? `<div class="notice warn">${icon('alert')}<span>${esc(msg)}</span></div>` : ''}</div>
       <button class="btn btn-primary" style="padding:.85rem" type="submit">Entrar ${icon('arrow')}</button>
       <a href="/" class="small muted" style="text-align:center">← Voltar ao site</a>
-      <div class="demo-users"><b style="font-weight:500">Acessos de demonstração</b>
+      <div class="demo-users"><b style="font-weight:500">Acesso de demonstração</b>
         <button type="button" data-demo="admin@atelierlumiere.com.br|admin123">Administrador — admin@atelierlumiere.com.br / admin123</button>
-        <button type="button" data-demo="gerente@atelierlumiere.com.br|gerente123">Gerente — gerente@atelierlumiere.com.br / gerente123</button>
-        <button type="button" data-demo="camila@atelierlumiere.com.br|prof123">Profissional — camila@atelierlumiere.com.br / prof123</button></div>
+</div>
     </form></div></div>`;
   const f = $('#loginForm');
   $$('[data-demo]').forEach((b) => b.onclick = () => { const [e, p] = b.dataset.demo.split('|'); f.email.value = e; f.password.value = p; });
@@ -54,7 +53,7 @@ function renderShell() {
   const u = S.user;
   root.innerHTML = `<div class="shell">
     <aside class="sidebar" id="sidebar"><a class="logo" href="#/overview">${clinicLogo()}</a>
-      <nav class="menu">${PAGES.filter((p) => can(p.mod)).map((p) => `${p.sec ? `<div class="sec">${p.sec}</div>` : ''}<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${p.label}</span>${p.id === 'clientes' && S.badges?.messages ? `<span class="badge-n">${S.badges.messages}</span>` : ''}${p.id === 'estoque' && S.badges?.stock ? `<span class="badge-n">${S.badges.stock}</span>` : ''}</a>`).join('')}</nav>
+      <nav class="menu">${PAGES.filter((p) => can(p.mod)).map((p) => `${p.sec ? `<div class="sec">${p.sec}</div>` : ''}<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${p.id === 'profissionais' && S.solo ? 'Meu perfil' : p.label}</span>${p.id === 'clientes' && S.badges?.messages ? `<span class="badge-n">${S.badges.messages}</span>` : ''}${p.id === 'estoque' && S.badges?.stock ? `<span class="badge-n">${S.badges.stock}</span>` : ''}</a>`).join('')}</nav>
       <div class="me">${avatar(u.name)}<div class="grow"><b>${esc(u.name)}</b><small>${ROLE[u.role]}</small></div><button class="icon-btn plain" id="logout" title="Sair">${icon('logout')}</button></div>
     </aside>
     <div class="scrim" id="scrim"></div>
@@ -138,6 +137,7 @@ async function boot() {
   if (!localStorage.getItem('al_token')) return renderLogin();
   try {
     const me = await api('/me'); S.user = me.user; S.perms = me.perms; S.cache = {};
+    S.solo = (await cached('professionals')).filter((p) => p.active).length === 1;
     S.settings = await api('/settings');
     applyBrand(); renderShell(); route(); refreshBadges();
   } catch (e) { renderLogin(e.status === 401 ? 'Sua sessão expirou. Entre novamente.' : e.message); }

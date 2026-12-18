@@ -10,6 +10,7 @@ export async function openAppointment(appt = {}, onSaved = () => {}) {
   if (mine) v.professional_id = mine;
   const activeServices = services.filter((s) => s.active || s.id === v.service_id);
   const activePros = pros.filter((p) => (p.active || p.id === v.professional_id) && (!mine || p.id === mine));
+  if (activePros.length === 1 && !v.professional_id) v.professional_id = activePros[0].id;
 
   const body = document.createElement('div');
   body.innerHTML = `<form class="form-grid" novalidate>

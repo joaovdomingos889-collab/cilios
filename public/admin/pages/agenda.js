@@ -10,6 +10,7 @@ export async function render(el, ctx) {
   const pros = (await cached('professionals')).filter((p) => p.active);
   const mine = S.user.role === 'profissional' ? S.user.professional_id : null;
   if (mine) st.pro = String(mine);
+  if (pros.length === 1) st.pro = String(pros[0].id);
   const w = can('agenda', 'w');
 
   el.innerHTML = `${pageHead('Agenda', 'Gerencie horários, confirmações e bloqueios', `
@@ -20,7 +21,7 @@ export async function render(el, ctx) {
       <div class="cal-toolbar">
         <div class="flex"><button class="icon-btn" data-nav="-1">${icon('chevL')}</button><button class="btn btn-ghost btn-sm" data-nav="0">Hoje</button><button class="icon-btn" data-nav="1">${icon('chevR')}</button><h2 id="calTitle" style="margin-left:.5rem"></h2></div>
         <div class="flex wrap">
-          ${mine ? '' : `<select class="input" id="proFilter" style="width:auto"><option value="">Todas as profissionais</option>${pros.map((p) => `<option value="${p.id}" ${String(p.id) === st.pro ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`}
+          ${mine || pros.length === 1 ? '' : `<select class="input" id="proFilter" style="width:auto"><option value="">Todas as profissionais</option>${pros.map((p) => `<option value="${p.id}" ${String(p.id) === st.pro ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`}
           <div class="btn-group">${[['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês'], ['list', 'Lista']].map(([k, l]) => `<button data-view="${k}" class="${st.view === k ? 'active' : ''}">${l}</button>`).join('')}</div>
         </div>
       </div>

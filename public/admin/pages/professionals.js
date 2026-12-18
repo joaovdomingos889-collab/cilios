@@ -11,7 +11,7 @@ export async function render(el) {
   const dash = await api(`/dashboard?from=${from}&to=${to}`);
   const perf = Object.fromEntries(dash.byProfessional.map((p) => [p.id, p]));
   const w = can('profissionais', 'w');
-  el.innerHTML = `${pageHead('Profissionais', 'Equipe, especialidades, horários, comissões e desempenho', w ? `<button class="btn btn-primary" id="newBtn">${icon('plus')} Nova profissional</button>` : '')}
+  el.innerHTML = `${pageHead(S.solo ? 'Meu perfil' : 'Profissionais', S.solo ? 'Seus dados, especialidades, horários de atendimento e desempenho. Se um dia contratar alguém, adicione aqui.' : 'Equipe, especialidades, horários, comissões e desempenho', w ? `<button class="btn ${S.solo ? 'btn-ghost' : 'btn-primary'}" id="newBtn">${icon('plus')} ${S.solo ? 'Adicionar profissional' : 'Nova profissional'}</button>` : '')}
     <div class="grid g4" id="grid"></div>`;
   const reload = () => render(el);
   const visible = pros.filter((p) => S.user.role !== 'profissional' || p.active);

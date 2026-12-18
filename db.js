@@ -129,7 +129,7 @@ export const DEFAULT_SETTINGS = {
   },
   testimonials: [
     { name: 'Mariana Alves', text: 'Atendimento impecável! Meus cílios ficaram naturais e duraram muito. O ambiente é lindo e acolhedor.', service: 'Volume brasileiro', photo: U('1438761681033-6461ffad8d80', 160, 160) },
-    { name: 'Fernanda Lima', text: 'Fiz brow lamination e fiquei apaixonada. A Camila entende exatamente o formato ideal para o rosto.', service: 'Brow lamination', photo: U('1508214751196-bcfd4ca60f91', 160, 160) },
+    { name: 'Fernanda Lima', text: 'Fiz brow lamination e fiquei apaixonada. A Isabela entende exatamente o formato ideal para o rosto.', service: 'Brow lamination', photo: U('1508214751196-bcfd4ca60f91', 160, 160) },
     { name: 'Juliana Costa', text: 'Profissionais super cuidadosas, materiais de qualidade e um resultado que valoriza meu olhar todos os dias.', service: 'Lash lifting', photo: U('1519699047748-de8e457a634e', 160, 160) }
   ],
   certifications: ['Certificação Internacional em Volume Russo — Lash Academy', 'Brow Lamination Master Class', 'Biossegurança em Procedimentos Estéticos (ANVISA)', 'Visagismo e Mapeamento Facial']
@@ -164,18 +164,13 @@ function seed(db) {
 
   const sched = (days, start, end) => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, days.includes(d) ? { on: true, start, end } : { on: false, start, end }]));
   const pros = [
-    ['Isabela Moreau', 'Fundadora & Lash Designer', U('1494790108377-be9c29b29330', 600, 700), 'Fundadora do Atelier, especialista em volume russo e mapeamento do olhar, com mais de 9 anos de experiência.', ['Volume russo', 'Extensão de cílios', 'Mapeamento do olhar'], [1, 2, 3, 4, 9], ['Lash Academy — Volume Russo', 'Visagismo Avançado'], 45, sched([2, 3, 4, 5, 6], '09:00', '19:00'), '#C69A8A'],
-    ['Camila Duarte', 'Brow Designer', U('1580489944761-15a19d654956', 600, 700), 'Brow designer apaixonada por visagismo. Referência em brow lamination e design natural.', ['Design de sobrancelhas', 'Brow lamination', 'Henna'], [6, 7, 8], ['Brow Lamination Master', 'Visagismo e Colorimetria'], 40, sched([1, 2, 3, 4, 5, 6], '09:00', '18:00'), '#8E6F64'],
-    ['Larissa Vieira', 'Lash & Brow Artist', U('1573496359142-b8d87734a5a2', 600, 700), 'Versátil e detalhista, atua em lash lifting, fio a fio e design de sobrancelhas.', ['Lash lifting', 'Fio a fio', 'Design de sobrancelhas'], [4, 5, 6, 8, 9], ['Lash Lifting Pro', 'Biossegurança'], 40, sched([1, 2, 3, 4, 5], '10:00', '20:00'), '#D9B3A3'],
-    ['Bruna Sato', 'Lash Designer', U('1544005313-94ddf0286df2', 600, 700), 'Especialista em volume brasileiro e efeitos personalizados, com olhar técnico para durabilidade.', ['Volume brasileiro', 'Extensão de cílios', 'Manutenção'], [1, 2, 4, 9], ['Volume Brasileiro Expert'], 40, sched([1, 3, 4, 5, 6], '09:00', '18:00'), '#A67F72']
+    ['Isabela Moreau', 'Fundadora, Lash & Brow Designer', U('1494790108377-be9c29b29330', 600, 700), 'Fundadora do Atelier e responsável por todos os atendimentos. Especialista em cílios e sobrancelhas, com mais de 9 anos de experiência.', ['Extensão de cílios', 'Volume russo', 'Lash lifting', 'Brow lamination', 'Design de sobrancelhas'], [1, 2, 3, 4, 5, 6, 7, 8, 9], ['Lash Academy — Volume Russo', 'Visagismo Avançado', 'Brow Lamination Master Class', 'Biossegurança em Procedimentos Estéticos'], 0, sched([1, 2, 3, 4, 5, 6], '09:00', '19:00'), '#C69A8A']
   ];
   const insP = db.prepare('INSERT INTO professionals(name,role_title,photo,bio,specialties,service_ids,certifications,commission,schedule,color,phone,email) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
   pros.forEach((p, i) => insP.run(p[0], p[1], p[2], p[3], JSON.stringify(p[4]), JSON.stringify(p[5]), JSON.stringify(p[6]), p[7], JSON.stringify(p[8]), p[9], `(11) 9${8000 + i * 37}-${1200 + i * 91}`, p[0].split(' ')[0].toLowerCase() + '@atelierlumiere.com.br'));
 
   const insU = db.prepare('INSERT INTO users(name,email,password_hash,role,professional_id) VALUES(?,?,?,?,?)');
-  insU.run('Administração', 'admin@atelierlumiere.com.br', hashPassword('admin123'), 'admin', null);
-  insU.run('Renata Gomes', 'gerente@atelierlumiere.com.br', hashPassword('gerente123'), 'gerente', null);
-  insU.run('Camila Duarte', 'camila@atelierlumiere.com.br', hashPassword('prof123'), 'profissional', 2);
+  insU.run('Isabela Moreau', 'admin@atelierlumiere.com.br', hashPassword('admin123'), 'admin', 1);
 
   // clientes
   const first = ['Ana', 'Beatriz', 'Carolina', 'Daniela', 'Eduarda', 'Fernanda', 'Gabriela', 'Helena', 'Isadora', 'Júlia', 'Larissa', 'Letícia', 'Manuela', 'Mariana', 'Natália', 'Olívia', 'Paula', 'Rafaela', 'Sofia', 'Tatiana', 'Valentina', 'Vitória', 'Yasmin', 'Lívia', 'Alice', 'Bianca', 'Camila', 'Débora', 'Elisa', 'Flávia', 'Giovanna', 'Heloísa', 'Isabel', 'Jéssica', 'Karina', 'Luana', 'Marina', 'Nicole', 'Priscila', 'Renata'];
@@ -183,7 +178,7 @@ function seed(db) {
   const prefs = ['Prefere curvatura C, efeito natural', 'Sensível a cola — usar adesivo sensitive', 'Gosta de horários pela manhã', 'Prefere efeito gatinho', 'Curvatura D, fios 0.07', 'Sobrancelha mais grossa, tom castanho médio', 'Prefere atendimento silencioso', '', '', ''];
   const tagsPool = [['VIP'], ['Indicação'], [], [], ['Pacote'], ['Noiva'], [], ['Pele sensível']];
   const insC = db.prepare('INSERT INTO clients(name,phone,email,birthdate,preferences,notes,tags,source,created_at) VALUES(?,?,?,?,?,?,?,?,?)');
-  const NC = 420;
+  const NC = 170;
   const clientCreated = [];
   for (let i = 0; i < NC; i++) {
     const fn = first[i % first.length], ln = pick(last) + (r() > .6 ? ' ' + pick(last) : '');
@@ -205,7 +200,7 @@ function seed(db) {
   const toMin = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
   const toHM = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
   // clientes "fiéis" aparecem mais
-  const weightClient = () => { const x = r(); return x < .2 ? Math.floor(r() * 40) + 1 : Math.floor(r() * NC) + 1; };
+  const weightClient = () => { const x = r(); return x < .2 ? Math.floor(r() * 25) + 1 : Math.floor(r() * NC) + 1; };
   for (let d = -360; d <= 24; d++) {
     const day = addDays(today, d); const dow = day.getDay(); const date = ymd(day);
     const growth = 0.7 + ((d + 360) / 385) * 0.45; // crescimento ao longo do tempo
@@ -234,7 +229,7 @@ function seed(db) {
   }
 
   // despesas e contas
-  const expenses = [['Aluguel do espaço', 'Aluguel', 4800, 5], ['Energia elétrica', 'Utilidades', 420, 10], ['Internet e telefone', 'Utilidades', 189.9, 12], ['Sistema e software', 'Tecnologia', 149, 15], ['Anúncios Instagram', 'Marketing', 650, 18], ['Contabilidade', 'Serviços', 550, 20], ['Material de limpeza e descartáveis', 'Insumos', 310, 8]];
+  const expenses = [['Aluguel da sala', 'Aluguel', 2200, 5], ['Energia elétrica', 'Utilidades', 420, 10], ['Internet e telefone', 'Utilidades', 189.9, 12], ['Sistema e software', 'Tecnologia', 149, 15], ['Anúncios Instagram', 'Marketing', 350, 18], ['Contabilidade (MEI)', 'Serviços', 90, 20], ['Material de limpeza e descartáveis', 'Insumos', 310, 8]];
   for (let mo = -12; mo <= 1; mo++) {
     const base = new Date(today.getFullYear(), today.getMonth() + mo, 1);
     for (const [desc, cat, amt, day] of expenses) {
@@ -249,7 +244,7 @@ function seed(db) {
   // contas a receber (pacotes parcelados)
   for (let i = 0; i < 5; i++) {
     const due = addDays(today, 3 + i * 6);
-    insT.run('entrada', `Pacote 4 manutenções — parcela ${i % 2 + 2}/3`, 'Pacotes', 173.33, 'credito', 'pendente', ymd(due), null, null, (i % 4) + 1, 9, 3 + i);
+    insT.run('entrada', `Pacote 4 manutenções — parcela ${i % 2 + 2}/3`, 'Pacotes', 173.33, 'credito', 'pendente', ymd(due), null, null, 1, 9, 3 + i);
   }
 
   // estoque
@@ -261,7 +256,7 @@ function seed(db) {
   const insMv = db.prepare('INSERT INTO stock_movements(product_id,type,quantity,unit_cost,reason,date,user_name) VALUES(?,?,?,?,?,?,?)');
   prods.forEach((p, i) => {
     const id = Number(insPr.run(...p, `SKU-${1001 + i}`).lastInsertRowid);
-    insMv.run(id, 'entrada', p[3] + 6, p[5], 'Compra fornecedor', ymd(addDays(today, -40 - i)), 'Renata Gomes');
+    insMv.run(id, 'entrada', p[3] + 6, p[5], 'Compra fornecedor', ymd(addDays(today, -40 - i)), 'Isabela Moreau');
     insMv.run(id, 'saida', 6, null, 'Uso em atendimentos', ymd(addDays(today, -5 - (i % 6))), 'Isabela Moreau');
   });
 
@@ -301,7 +296,7 @@ function seed(db) {
 
   const insAc = db.prepare('INSERT INTO activity(kind,text,user_name,created_at) VALUES(?,?,?,?)');
   const recent = db.prepare(`SELECT a.*, c.name cn, s.name sn FROM appointments a JOIN clients c ON c.id=a.client_id JOIN services s ON s.id=a.service_id WHERE a.date BETWEEN ? AND ? ORDER BY a.date DESC, a.start DESC LIMIT 8`).all(ymd(addDays(today, -2)), ymd(today));
-  recent.reverse().forEach((a, i) => insAc.run(a.status === 'concluido' ? 'done' : 'booking', a.status === 'concluido' ? `Atendimento concluído: ${a.cn} — ${a.sn}` : `Novo agendamento: ${a.cn} — ${a.sn}`, a.source === 'site' ? 'Site' : 'Renata Gomes', `${a.date} ${a.start}:00`));
+  recent.reverse().forEach((a, i) => insAc.run(a.status === 'concluido' ? 'done' : 'booking', a.status === 'concluido' ? `Atendimento concluído: ${a.cn} — ${a.sn}` : `Novo agendamento: ${a.cn} — ${a.sn}`, a.source === 'site' ? 'Site' : 'Isabela Moreau', `${a.date} ${a.start}:00`));
 }
 
 export function openDb({ reset = false } = {}) {

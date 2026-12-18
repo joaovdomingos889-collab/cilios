@@ -10,7 +10,7 @@ export async function render(el) {
     <div class="card" style="padding:1rem;margin-bottom:1.2rem"><div class="flex wrap">
       <div class="chips">${[['m0', 'Este mês'], ['m-1', 'Mês anterior'], ['d7', '7 dias'], ['d30', '30 dias'], ['d90', '90 dias'], ['y', 'Este ano'], ['y12', '12 meses']].map(([k, l]) => `<button class="chip" data-p="${k}">${l}</button>`).join('')}</div>
       <input class="input" type="date" id="from" value="${st.from}" style="width:auto"> até <input class="input" type="date" id="to" value="${st.to}" style="width:auto">
-      <select class="input" id="pro" style="width:auto"><option value="">Todas as profissionais</option>${pros.map((p) => `<option value="${p.id}" ${String(p.id) === st.pro ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+      <select class="input" id="pro" style="width:auto;${pros.filter((p) => p.active).length === 1 ? 'display:none' : ''}"><option value="">Todas as profissionais</option>${pros.map((p) => `<option value="${p.id}" ${String(p.id) === st.pro ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
     </div><div class="chips mt">${SECTIONS.map(([k, l]) => `<button class="chip ${k === st.section ? 'active' : ''}" data-s="${k}">${l}</button>`).join('')}</div></div>
     <div id="rep"></div>`;
   const load = () => draw(el);

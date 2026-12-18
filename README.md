@@ -14,14 +14,16 @@ npm run reset      # recria o banco com os dados demonstrativos
 
 Porta: variável `PORT`. Segredo dos tokens: `APP_SECRET` (senão é gerado em `data/secret.key`).
 
-### Acessos de demonstração
+### Acesso de demonstração
+O sistema vem configurado para **uma pessoa só**: a dona do estúdio, que é administradora e também quem faz os atendimentos.
+
 | Perfil | E-mail | Senha |
 |---|---|---|
-| Administrador | admin@atelierlumiere.com.br | admin123 |
-| Gerente | gerente@atelierlumiere.com.br | gerente123 |
-| Profissional (Camila) | camila@atelierlumiere.com.br | prof123 |
+| Administradora (Isabela Moreau) | admin@atelierlumiere.com.br | admin123 |
 
-> Troque as senhas em **Configurações › Minha conta / Usuários** antes de usar em produção.
+> Troque a senha em **Configurações › Minha conta** antes de usar de verdade.
+
+Com uma única profissional, o site pula a etapa “escolha a profissional” no agendamento e o painel esconde os filtros por profissional (o menu “Profissionais” vira “Meu perfil”). Se um dia contratar alguém, cadastre em **Meu perfil › Adicionar profissional** e crie o acesso em **Configurações › Usuários** — tudo volta a aparecer automaticamente.
 
 ## Estrutura
 ```
@@ -40,7 +42,7 @@ uploads/               Arquivos enviados (biblioteca, fotos, logo)
 - Movimentação de estoque → atualiza saldo; entrada pode virar despesa no financeiro.
 - Visão geral, CRM (último atendimento, total gasto, frequentes/inativas) e relatórios são calculados a partir dos mesmos dados.
 
-## Níveis de acesso
+## Níveis de acesso (para quando houver equipe)
 - **Administrador**: tudo, incluindo usuários, integrações e configurações.
 - **Gerente**: toda a operação; configurações somente leitura; sem gestão de usuários.
 - **Profissional**: apenas a própria agenda (criar, confirmar, concluir, bloquear), consulta de clientes e serviços.
