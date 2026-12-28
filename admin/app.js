@@ -57,7 +57,7 @@ function renderShell() {
       <header class="topbar"><button class="icon-btn burger" id="burger" aria-label="Menu">${icon('menu')}</button>
         <div class="search-g">${icon('search')}<input id="gsearch" placeholder="Buscar clientes, serviços…" autocomplete="off"><div class="search-res" id="gres"></div></div>
         <div class="grow"></div>
-        <a class="btn btn-ghost btn-sm" href="../" target="_blank">${icon('eye')} Ver site</a>
+        <a class="btn btn-ghost btn-sm see-site" href="../" target="_blank" aria-label="Ver site">${icon('eye')} Ver site</a>
         ${can('agenda', 'w') ? `<a class="btn btn-primary btn-sm" href="#/agenda?novo=1">${icon('plus')} Agendar</a>` : ''}
       </header>
       <main class="content" id="content"></main>

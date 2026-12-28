@@ -307,3 +307,8 @@ textarea.input{min-height:90px;resize:vertical}
 .color-sw input[type=color]{width:42px;height:42px;border:1px solid var(--line);border-radius:12px;padding:3px;background:#fff;cursor:pointer}
 .hours-row{display:grid;grid-template-columns:120px 50px 1fr 1fr;gap:.8rem;align-items:center;padding:.45rem 0;border-bottom:1px solid var(--line)}
 @media print{.sidebar,.topbar,.no-print{display:none!important}.shell{display:block}.content{padding:0}}
+
+@media(max-width:520px){
+  .topbar{gap:.6rem}.topbar .grow{display:none}.search-g{min-width:0}
+  .topbar .see-site{font-size:0;gap:0;padding:.55rem;flex:none}.topbar .btn{flex:none}
+}

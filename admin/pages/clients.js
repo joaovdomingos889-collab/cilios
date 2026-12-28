@@ -2,14 +2,10 @@ import { S, $, $$, esc, rest, cached, invalidate, icon, toast, modal, openForm, 
   brl, fdate, fdur, today, addDays, avatar, statusBadge, can, exportExcel, waUrl, ago } from '../core.js';
 import { openAppointment, appointmentDetail } from './appointment.js';
 
-const TAGS = ['VIP', 'Indicação', 'Pacote', 'Noiva', 'Pele sensível', 'Influenciadora', 'Aniversariante'];
 const fields = () => [
   { name: 'name', label: 'Nome completo', required: true, full: true },
   { name: 'phone', label: 'Telefone / WhatsApp', type: 'tel', placeholder: '(11) 90000-0000' },
   { name: 'email', label: 'E-mail', type: 'email' },
-  { name: 'birthdate', label: 'Data de nascimento', type: 'date' },
-  { name: 'source', label: 'Como nos conheceu', type: 'select', options: ['instagram', 'indicação', 'site', 'google', 'manual', 'outro'] },
-  { name: 'tags', label: 'Etiquetas', type: 'tags', suggest: TAGS },
   { name: 'preferences', label: 'Preferências', type: 'textarea', rows: 2, placeholder: 'Curvatura, espessura, tipo de efeito, horários preferidos…' },
   { name: 'notes', label: 'Observações internas', type: 'textarea', rows: 2, placeholder: 'Visível apenas para a equipe' }
 ];
@@ -49,8 +45,8 @@ async function clientsTab(el, ctx) {
       ${kpi('dollar', 'Valor médio por cliente', brl(all.reduce((a, c) => a + c.total_spent, 0) / Math.max(1, all.filter((c) => c.visits).length)))}</div>
     <div class="card"><div class="toolbar">
       <div class="search">${icon('search')}<input class="input" id="q" placeholder="Buscar por nome, telefone ou e-mail"></div>
-      <div class="chips" id="segs">${[['all', 'Todas'], ['frequente', 'Frequentes'], ['inativa', 'Inativas'], ['nova', 'Novas'], ['aniv', 'Aniversariantes']].map(([k, l]) => `<button class="chip ${k === 'all' ? 'active' : ''}" data-seg="${k}">${l} (${counts[k]})</button>`).join('')}</div>
-      <select class="input" id="tagF" style="width:auto"><option value="">Todas as etiquetas</option>${usedTags.map((t) => `<option>${esc(t)}</option>`).join('')}</select>
+      <div class="chips" id="segs">${[['all', 'Todas'], ['frequente', 'Frequentes'], ['inativa', 'Inativas'], ['nova', 'Novas'], ...(all.some((c) => c.birthdate) ? [['aniv', 'Aniversariantes']] : [])].map(([k, l]) => `<button class="chip ${k === 'all' ? 'active' : ''}" data-seg="${k}">${l} (${counts[k]})</button>`).join('')}</div>
+      ${usedTags.length ? `<select class="input" id="tagF" style="width:auto"><option value="">Todas as etiquetas</option>${usedTags.map((t) => `<option>${esc(t)}</option>`).join('')}</select>` : ''}
     </div><div id="tbl"></div></div>`;
   const reload = () => clientsTab(el, ctx);
   const tbl = dataTable($('#tbl', body), {
@@ -68,11 +64,11 @@ async function clientsTab(el, ctx) {
   });
   let seg = 'all';
   const apply = () => {
-    const q = $('#q', body).value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); const tag = $('#tagF', body).value; const qd = q.replace(/\D/g, '');
+    const q = $('#q', body).value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); const tag = $('#tagF', body)?.value; const qd = q.replace(/\D/g, '');
     tbl.update(all.filter((c) => (seg === 'all' || (seg === 'aniv' ? c.birthdate?.slice(5, 7) === month : c.seg === seg)) && (!tag || (c.tags || []).includes(tag)) &&
       (!q || c.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q) || (c.email || '').toLowerCase().includes(q) || (qd && (c.phone || '').replace(/\D/g, '').includes(qd)))));
   };
-  $('#q', body).oninput = apply; $('#tagF', body).onchange = apply;
+  $('#q', body).oninput = apply; $('#tagF', body) && ($('#tagF', body).onchange = apply);
   $$('[data-seg]', body).forEach((b) => b.onclick = () => { seg = b.dataset.seg; $$('[data-seg]', body).forEach((x) => x.classList.toggle('active', x === b)); apply(); });
   $('#expBtn', el).onclick = () => exportExcel('clientes', [{ name: 'Clientes', rows: all, columns: [{ label: 'Nome', key: 'name' }, { label: 'Telefone', key: 'phone' }, { label: 'E-mail', key: 'email' }, { label: 'Nascimento', value: (c) => fdate(c.birthdate) }, { label: 'Último atendimento', value: (c) => fdate(c.last_visit) }, { label: 'Visitas', key: 'visits' }, { label: 'Total gasto', key: 'total_spent', money: true }, { label: 'Perfil', value: (c) => SEG[c.seg][0] }, { label: 'Etiquetas', value: (c) => (c.tags || []).join(', ') }, { label: 'Preferências', key: 'preferences' }] }]);
 }
@@ -106,7 +102,7 @@ async function clientDrawer(c, reload) {
         <div class="card" style="padding:.9rem"><div class="small muted">Faltas</div><b style="font-family:var(--serif);font-size:1.4rem;color:var(--brown);font-weight:500">${hist.filter((a) => a.status === 'faltou').length}</b></div>
       </div>
       <div class="grid g2 mt" style="gap:.7rem;font-size:.88rem">
-        <div><span class="muted small">Nascimento</span><div>${fdate(c.birthdate)}</div></div>
+        ${c.birthdate ? `<div><span class="muted small">Nascimento</span><div>${fdate(c.birthdate)}</div></div>` : ''}
         <div><span class="muted small">Cliente desde</span><div>${fdate(c.created_at)}</div></div>
         <div><span class="muted small">Último atendimento</span><div>${fdate(done[0]?.date)}</div></div>
         <div><span class="muted small">Origem</span><div style="text-transform:capitalize">${esc(c.source || '—')}</div></div>
