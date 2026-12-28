@@ -6,7 +6,7 @@ export const STEPS_HOW = [
   ['Cuidados em casa', 'Você sai sabendo como limpar, o que evitar e quando voltar para a manutenção.']
 ];
 export const CARE = {
-  antes: { label: 'Antes', title: 'No dia do atendimento', items: ['Venha sem maquiagem nos olhos e sem rímel, principalmente o à prova d’água.', 'Evite cremes e óleos perto dos olhos: eles atrapalham a fixação.', 'Se usa lentes de contato, traga o estojo para retirá-las.', 'Conte se já teve alergia a cola, tinta, henna ou esmalte.'] },
+  antes: { label: 'Antes', title: 'No dia do atendimento', items: ['Venha sem maquiagem nos olhos e sem rímel, principalmente o à prova d’água.', 'Evite cremes e óleos perto dos olhos: eles atrapalham a fixação.', 'Se usa lentes de contato, traga o estojo para retirá-las.', 'Conte se já teve alergia a cola, tinta ou henna.'] },
   primeiras: { label: 'Primeiras 24 h', title: 'Logo depois da extensão', items: ['Não molhe os cílios e evite vapor, sauna e piscina.', 'Não esfregue os olhos nem use curvex.', 'Durma de barriga para cima, se conseguir.', 'Espere para usar maquiagem na região.'] },
   depois: { label: 'No dia a dia', title: 'Para durar mais', items: ['Lave os cílios com produto próprio e sem óleo, com movimentos leves.', 'Penteie com a escovinha limpa e seca.', 'Nunca puxe nem arranque os fios. A remoção é feita no estúdio.', 'Marque a manutenção antes de os espaços aparecerem.'] }
 };

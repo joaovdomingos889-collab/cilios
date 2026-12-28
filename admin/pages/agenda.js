@@ -1,9 +1,9 @@
 import { S, $, $$, esc, rest, cached, icon, toast, modal, openForm, confirmDialog, pageHead, emptyState, dataTable, rowActions,
-  ymd, today, parseD, addDays, cap, toMin, toHM, fdate, fdateLong, fdur, STATUS, STATUS_COLOR, statusBadge, can, avatar } from '../core.js';
-import { openAppointment, appointmentDetail } from './appointment.js';
+  ymd, today, parseD, addDays, cap, toMin, toHM, fdate, fdateLong, fdur, STATUS, STATUS_COLOR, statusBadge, can, waUrl } from '../core.js';
+import { openAppointment, appointmentDetail, confirmAppointment } from './appointment.js';
 
-const HH = 60; // px por hora
-const st = { view: 'day', date: today(), pro: '' };
+const st = { view: 'day', date: today(), pro: '', status: '' };
+let drawId = 0;
 
 export async function render(el, ctx) {
   if (ctx.params.get('date')) st.date = ctx.params.get('date');
@@ -22,10 +22,9 @@ export async function render(el, ctx) {
         <div class="flex"><button class="icon-btn" data-nav="-1">${icon('chevL')}</button><button class="btn btn-ghost btn-sm" data-nav="0">Hoje</button><button class="icon-btn" data-nav="1">${icon('chevR')}</button><h2 id="calTitle" style="margin-left:.5rem"></h2></div>
         <div class="flex wrap">
           ${mine || pros.length === 1 ? '' : `<select class="input" id="proFilter" style="width:auto"><option value="">Todas as profissionais</option>${pros.map((p) => `<option value="${p.id}" ${String(p.id) === st.pro ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`}
-          <div class="btn-group">${[['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês'], ['list', 'Lista']].map(([k, l]) => `<button data-view="${k}" class="${st.view === k ? 'active' : ''}">${l}</button>`).join('')}</div>
+          <div class="btn-group">${[['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês']].map(([k, l]) => `<button data-view="${k}" class="${st.view === k ? 'active' : ''}">${l}</button>`).join('')}</div>
         </div>
       </div>
-      <div class="status-legend mb">${Object.entries(STATUS).map(([k, l]) => `<span><i style="background:${STATUS_COLOR[k]}"></i>${l}</span>`).join('')}<span><i style="background:repeating-linear-gradient(45deg,#e9e1de,#e9e1de 3px,#f6f1ef 3px,#f6f1ef 6px)"></i>Bloqueado / fora do expediente</span></div>
       <div id="cal"></div>
     </div>`;
 
@@ -33,7 +32,7 @@ export async function render(el, ctx) {
   $$('[data-nav]', el).forEach((b) => b.onclick = () => {
     const n = +b.dataset.nav; if (!n) st.date = today();
     else if (st.view === 'day') st.date = addDays(st.date, n);
-    else if (st.view === 'week' || st.view === 'list') st.date = addDays(st.date, 7 * n);
+    else if (st.view === 'week') st.date = addDays(st.date, 7 * n);
     else { const d = parseD(st.date); d.setDate(1); d.setMonth(d.getMonth() + n); st.date = ymd(d); }
     reload();
   });
@@ -47,14 +46,14 @@ export async function render(el, ctx) {
 }
 
 function range() {
-  if (st.view === 'day') return [st.date, st.date];
-  if (st.view === 'week' || st.view === 'list') { const d = parseD(st.date); const s = addDays(st.date, -((d.getDay() + 6) % 7)); return [s, addDays(s, 6)]; }
+  if (st.view !== 'month') { const d = parseD(st.date); const s = addDays(st.date, -((d.getDay() + 6) % 7)); return [s, addDays(s, 6)]; }
   const d = parseD(st.date); const first = new Date(d.getFullYear(), d.getMonth(), 1); const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
   const s = addDays(ymd(first), -((first.getDay() + 6) % 7)); const e = addDays(ymd(last), (7 - last.getDay()) % 7);
   return [s, e];
 }
 
 async function draw(pros, el, ctx) {
+  const id = ++drawId;
   const cal = $('#cal', el); const [from, to] = range();
   const title = $('#calTitle', el);
   title.textContent = st.view === 'day' ? fdateLong(st.date) : st.view === 'month' ? cap(parseD(st.date).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })) : `${fdate(from).slice(0, 5)} – ${fdate(to)}`;
@@ -62,63 +61,94 @@ async function draw(pros, el, ctx) {
   try {
     const q = { from, to, professional_id: st.pro || undefined };
     const [appts, blocks] = await Promise.all([rest.list('appointments', q), rest.list('blocks', { from, to })]);
+    if (id !== drawId) return; // a pessoa já trocou de dia
     const bl = blocks.filter((b) => !st.pro || !b.professional_id || String(b.professional_id) === st.pro);
     const reload = () => draw(pros, el, ctx);
-    const shownPros = pros.filter((p) => !st.pro || String(p.id) === st.pro);
-    if (st.view === 'day') dayView(cal, shownPros.map((p) => ({ key: p.id, label: p.name, photo: p.photo, date: st.date, pro: p })), appts, bl, reload);
-    else if (st.view === 'week') { const cols = []; for (let i = 0; i < 7; i++) { const d = addDays(from, i); cols.push({ key: d, label: parseD(d).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' }), date: d, pro: st.pro ? pros.find((p) => String(p.id) === st.pro) : null }); } dayView(cal, cols, appts, bl, reload); }
-    else if (st.view === 'month') monthView(cal, from, to, appts, bl);
-    else listView(cal, appts, reload);
-  } catch (e) { cal.innerHTML = emptyState('alert', 'Não foi possível carregar a agenda', e.message); }
+    const pro = st.pro ? pros.find((p) => String(p.id) === st.pro) : null;
+    if (st.view === 'day') dayView(cal, from, appts, bl, pro, reload);
+    else if (st.view === 'week') weekView(cal, from, appts, bl, pro, reload);
+    else monthView(cal, from, to, appts, bl);
+  } catch (e) { if (id === drawId) cal.innerHTML = emptyState('alert', 'Não foi possível carregar a agenda', e.message); }
 }
 
-function dayView(cal, cols, appts, blocks, reload) {
-  const hours = S.settings.hours;
-  const open = Object.values(hours).filter((h) => h.open);
-  const startH = Math.floor(Math.min(...open.map((h) => toMin(h.start))) / 60);
-  const endH = Math.ceil(Math.max(...open.map((h) => toMin(h.end))) / 60);
-  const px = (m) => ((m - startH * 60) / 60) * HH;
-  const isWeek = st.view === 'week';
-  if (!cols.length) { cal.innerHTML = emptyState('user', 'Nenhuma profissional ativa'); return; }
-  const now = new Date(); const nowMin = now.getHours() * 60 + now.getMinutes();
-  let html = `<div class="day-grid" style="--hh:${HH}px;grid-template-columns:64px repeat(${cols.length},minmax(${isWeek && !st.pro ? 300 : 150}px,1fr))">
-    <div class="dg-head hcol"></div>${cols.map((c) => `<div class="dg-head ${c.date === today() && isWeek ? 'today' : ''}">${!isWeek ? `${avatar(c.label, c.photo)}` : ''}<b style="text-transform:capitalize">${esc(c.label)}</b></div>`).join('')}
-    <div class="hcol">${Array.from({ length: endH - startH }, (_, i) => `<div class="hour-lbl">${String(startH + i).padStart(2, '0')}:00</div>`).join('')}</div>`;
-  for (const c of cols) {
-    const dow = parseD(c.date).getDay(); const h = hours[dow];
-    const sc = c.pro?.schedule?.[dow];
-    let from = h.open ? toMin(h.start) : null, to = h.open ? toMin(h.end) : null;
-    if (sc) { if (!sc.on) from = to = null; else if (from != null) { from = Math.max(from, toMin(sc.start)); to = Math.min(to, toMin(sc.end)); } }
-    let off = '';
-    if (from == null) off = `<div class="off" style="top:0;height:${px(endH * 60)}px"></div>`;
-    else { if (from > startH * 60) off += `<div class="off" style="top:0;height:${px(from)}px"></div>`; if (to < endH * 60) off += `<div class="off" style="top:${px(to)}px;height:${px(endH * 60) - px(to)}px"></div>`; }
-    const evs = appts.filter((a) => a.date === c.date && (isWeek ? true : a.professional_id === c.key));
-    const bls = blocks.filter((b) => b.date === c.date && (isWeek || !b.professional_id || b.professional_id === c.key));
-    // distribuição em faixas para eventos sobrepostos
-    const items = [...evs.map((a) => ({ s: toMin(a.start), e: toMin(a.start) + a.duration, a })), ...bls.map((b) => ({ s: b.start ? toMin(b.start) : startH * 60, e: b.start ? toMin(b.end || '23:59') : endH * 60, b }))].sort((x, y) => x.s - y.s);
-    const lanesEnd = []; items.forEach((it) => { let l = lanesEnd.findIndex((e) => e <= it.s); if (l < 0) { l = lanesEnd.length; lanesEnd.push(0); } lanesEnd[l] = it.e; it.lane = l; });
-    items.forEach((it) => { it.n = Math.max(...items.filter((o) => o.s < it.e && o.e > it.s).map((o) => o.lane)) + 1; });
-    html += `<div class="dg-col" data-date="${c.date}" data-pro="${isWeek ? (c.pro?.id || '') : c.key}">
-      ${Array.from({ length: endH - startH }, (_, i) => `<div class="slotline" data-h="${startH + i}"></div>`).join('')}${off}
-      ${items.map((it, i) => { const top = px(it.s), hgt = Math.max(22, px(it.e) - px(it.s) - 2); const w = 100 / it.n; const pos = `top:${top}px;height:${hgt}px;left:calc(${w * it.lane}% + 3px);right:auto;width:calc(${w}% - 6px)`;
-        if (it.b) return `<div class="ev block" style="${pos}" data-block="${it.b.id}" title="${esc(it.b.reason || 'Bloqueio')}"><b>${icon('lock', 'sm')} ${esc(it.b.reason || 'Bloqueado')}</b>${it.b.start ? `${it.b.start}–${it.b.end}` : 'Dia inteiro'}${!it.b.professional_id ? ' · todas' : it.b.professional_name && isWeek ? ' · ' + esc(it.b.professional_name.split(' ')[0]) : ''}</div>`;
-        const a = it.a; return `<div class="ev st-${a.status}" style="${pos}" data-appt="${a.id}" title="${esc(a.client_name)} — ${esc(a.service_name)}"><b>${a.start} · ${esc(a.client_name)}</b>${esc(a.service_name)}${isWeek && !st.pro ? `<br><span style="opacity:.8">${esc(a.professional_name.split(' ')[0])}</span>` : ''}</div>`; }).join('')}
-      ${c.date === today() && nowMin > startH * 60 && nowMin < endH * 60 ? `<div class="now-line" style="top:${px(nowMin)}px"></div>` : ''}
-    </div>`;
-  }
-  cal.innerHTML = html + '</div>';
-  const w = can('agenda', 'w');
-  $$('.slotline', cal).forEach((s) => s.onclick = (e) => {
-    if (!w) return; const col = s.parentElement; const r = s.getBoundingClientRect(); const half = e.clientY - r.top > r.height / 2 ? 30 : 0;
-    openAppointment({ date: col.dataset.date, start: toHM(+s.dataset.h * 60 + half), professional_id: col.dataset.pro ? +col.dataset.pro : undefined }, reload);
-  });
-  $$('[data-appt]', cal).forEach((e) => e.onclick = () => appointmentDetail(appts.find((a) => a.id === +e.dataset.appt), reload));
+const isActive = (a) => !['cancelado', 'faltou'].includes(a.status);
+const plural = (n) => `${n} ${n === 1 ? 'atendimento' : 'atendimentos'}`;
+const byStart = (x, y) => (x.start || '').localeCompare(y.start || '');
+
+// expediente do dia em minutos, ou null quando está fechado
+function workHours(date, pro) {
+  const dow = parseD(date).getDay(); const h = S.settings.hours[dow]; if (!h?.open) return null;
+  let a = toMin(h.start), b = toMin(h.end); const sc = pro?.schedule?.[dow];
+  if (sc) { if (!sc.on) return null; a = Math.max(a, toMin(sc.start)); b = Math.min(b, toMin(sc.end)); }
+  return b > a ? [a, b] : null;
+}
+// intervalos livres de pelo menos 30 minutos
+function freeGaps(date, appts, blocks, pro) {
+  const wh = workHours(date, pro); if (!wh || date < today()) return [];
+  let [at, end] = wh;
+  if (date === today()) { const n = new Date(); at = Math.max(at, Math.ceil((n.getHours() * 60 + n.getMinutes()) / 15) * 15); }
+  const busy = [...appts.filter(isActive).map((a) => [toMin(a.start), toMin(a.start) + a.duration]), ...blocks.map((b) => (b.start ? [toMin(b.start), toMin(b.end || '23:59')] : [0, 1440]))].sort((x, y) => x[0] - y[0]);
+  const out = []; for (const [s, e] of busy) { if (Math.min(s, end) - at >= 30) out.push([at, Math.min(s, end)]); at = Math.max(at, e); }
+  if (end - at >= 30) out.push([at, end]); return out;
+}
+
+const canEdit = (a) => can('agenda', 'w') && (S.user.role !== 'profissional' || a.professional_id === S.user.professional_id);
+function apptCard(a, showPro) {
+  const end = toMin(a.start) + a.duration; const n = new Date(); const m = n.getHours() * 60 + n.getMinutes();
+  const now = a.date === today() && isActive(a) && a.status !== 'concluido' && m >= toMin(a.start) && m < end;
+  return `<div class="ag-card st-${a.status}">
+    <button type="button" class="ag-main" data-appt="${a.id}"><span class="ag-time"><b>${a.start}</b><small>até ${toHM(end)}</small></span>
+      <span class="ag-info"><b>${esc(a.client_name)}</b><small>${esc(a.service_name)} · ${fdur(a.duration)}${showPro ? ` · ${esc(a.professional_name)}` : ''}</small></span></button>
+    <div class="ag-side">${now ? '<span class="badge plain b-gold">Agora</span>' : ''}${statusBadge(a.status)}
+      ${a.status === 'pendente' && canEdit(a) ? `<button type="button" class="btn btn-ok btn-sm" data-ok="${a.id}" title="Confirma e abre o WhatsApp da cliente">${icon('check')} Confirmar</button>` : ''}
+      ${a.client_phone ? `<a class="icon-btn sm" target="_blank" rel="noopener" href="${esc(waUrl(a.client_phone, `Olá, ${a.client_name.split(' ')[0]}! 💕`))}" aria-label="WhatsApp de ${esc(a.client_name)}" title="WhatsApp">${icon('whatsapp')}</a>` : ''}</div></div>`;
+}
+const blockCard = (b) => `<div class="ag-block">${icon('lock')}<span><b>${b.start ? `${b.start} – ${b.end || ''}` : 'Dia inteiro'}</b> ${esc(b.reason || 'Bloqueado')}${b.professional_name && !st.pro ? ` · ${esc(b.professional_name)}` : ''}</span>${can('agenda', 'w') ? `<button type="button" class="btn btn-ghost btn-sm" data-block="${b.id}">Desbloquear</button>` : ''}</div>`;
+
+function statusChips(rows) {
+  const used = Object.entries(STATUS).filter(([k]) => rows.some((a) => a.status === k));
+  if (st.status && !used.some(([k]) => k === st.status)) st.status = '';
+  return used.length < 2 ? '' : `<div class="chips mb">${[['', 'Todos'], ...used].map(([k, l]) => `<button type="button" class="chip ${k === st.status ? 'active' : ''}" data-s="${k}">${l} (${k ? rows.filter((a) => a.status === k).length : rows.length})</button>`).join('')}</div>`;
+}
+
+function dayView(cal, monday, all, allBlocks, pro, reload) {
+  const appts = all.filter((a) => a.date === st.date).sort(byStart); const blocks = allBlocks.filter((b) => b.date === st.date);
+  const strip = Array.from({ length: 7 }, (_, i) => { const d = addDays(monday, i); const n = all.filter((a) => a.date === d && isActive(a)).length;
+    return `<button type="button" class="ag-day ${d === st.date ? 'active' : ''} ${d === today() ? 'today' : ''} ${workHours(d, pro) ? '' : 'off'}" data-day="${d}" aria-label="${fdateLong(d)}, ${plural(n)}"><small>${parseD(d).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</small><b>${parseD(d).getDate()}</b><i>${n || ''}</i></button>`; }).join('');
+  const chips = statusChips(appts); const active = appts.filter(isActive); const wh = workHours(st.date, pro);
+  // com mais de uma profissional na tela não dá para dizer que o horário está livre
+  const gaps = pro && !st.status ? freeGaps(st.date, appts, blocks, pro) : []; const w = can('agenda', 'w');
+  const items = [...appts.filter((a) => !st.status || a.status === st.status).map((a) => [toMin(a.start), apptCard(a, !pro)]),
+    ...(st.status ? [] : blocks.map((b) => [b.start ? toMin(b.start) : -1, blockCard(b)])),
+    ...gaps.map(([s, e]) => [s, `<div class="ag-free"><span><b>${toHM(s)} – ${toHM(e)}</b> Livre · ${fdur(e - s)}</span>${w ? `<button type="button" class="btn btn-ghost btn-sm" data-free="${toHM(s)}">${icon('plus')} Agendar</button>` : ''}</div>`])].sort((x, y) => x[0] - y[0]);
+  cal.innerHTML = `<div class="ag-strip">${strip}</div>
+    <p class="ag-sum"><b>${active.length ? plural(active.length) : 'Nenhum atendimento'}</b>${wh ? ` · expediente das ${toHM(wh[0])} às ${toHM(wh[1])}` : ' · fechado neste dia'}</p>
+    ${chips}<div class="ag-list">${items.length ? items.map((x) => x[1]).join('') : emptyState('calendar', wh ? 'Nada marcado neste dia' : 'Fechado neste dia')}</div>`;
+  $$('[data-day]', cal).forEach((b) => b.onclick = () => { st.date = b.dataset.day; reload(); });
+  $$('[data-free]', cal).forEach((b) => b.onclick = () => openAppointment({ date: st.date, start: b.dataset.free, professional_id: pro.id }, reload));
+  bindCards(cal, all, allBlocks, reload);
+}
+
+function weekView(cal, monday, all, blocks, pro, reload) {
+  const chips = statusChips(all); const w = can('agenda', 'w');
+  cal.innerHTML = chips + Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(monday, i); const day = all.filter((a) => a.date === d).sort(byStart); const rows = day.filter((a) => !st.status || a.status === st.status); const bl = st.status ? [] : blocks.filter((b) => b.date === d).sort(byStart);
+    const n = day.filter(isActive).length; const open = !!workHours(d, pro);
+    return `<section class="ag-sec ${d === today() ? 'today' : ''}"><div class="ag-sec-h"><h3>${fdateLong(d)}</h3>${d === today() ? '<span class="badge plain b-gold">Hoje</span>' : ''}<span class="small muted grow">${n ? plural(n) : open ? 'Nada marcado' : 'Fechado'}</span>${w && open && d >= today() ? `<button type="button" class="icon-btn sm" data-add="${d}" aria-label="Agendar em ${fdateLong(d)}" title="Agendar">${icon('plus')}</button>` : ''}</div>
+      ${rows.length || bl.length ? `<div class="ag-list">${bl.map(blockCard).join('')}${rows.map((a) => apptCard(a, !pro)).join('')}</div>` : ''}</section>`;
+  }).join('');
+  $$('[data-add]', cal).forEach((b) => b.onclick = () => openAppointment({ date: b.dataset.add, professional_id: pro?.id }, reload));
+  bindCards(cal, all, blocks, reload);
+}
+
+function bindCards(cal, appts, blocks, reload) {
+  $$('[data-s]', cal).forEach((b) => b.onclick = () => { st.status = b.dataset.s; reload(); });
+  $$('[data-appt]', cal).forEach((b) => b.onclick = () => appointmentDetail(appts.find((a) => a.id === +b.dataset.appt), reload));
+  $$('[data-ok]', cal).forEach((b) => b.onclick = async () => { b.disabled = true; try { await confirmAppointment(appts.find((a) => a.id === +b.dataset.ok)); reload(); } catch (e) { b.disabled = false; toast(e.message, 'err'); } });
   $$('[data-block]', cal).forEach((e) => e.onclick = async () => {
-    if (!w) return; const b = blocks.find((x) => x.id === +e.dataset.block);
+    const b = blocks.find((x) => x.id === +e.dataset.block);
     if (await confirmDialog(`Remover o bloqueio “${esc(b.reason || 'Bloqueado')}” de ${fdate(b.date)}?`, { ok: 'Remover bloqueio', danger: true })) { try { await rest.remove('blocks', b.id); toast('Bloqueio removido'); reload(); } catch (er) { toast(er.message, 'err'); } }
   });
-  // rolar até a hora atual
-  const grid = $('.day-grid', cal); if (grid && cols.some((c) => c.date === today())) grid.scrollTop = Math.max(0, px(nowMin) - 120);
 }
 
 function monthView(cal, from, to, appts, blocks) {
@@ -133,25 +163,6 @@ function monthView(cal, from, to, appts, blocks) {
   }
   cal.innerHTML = html + '</div>';
   $$('.mcell', cal).forEach((c) => c.onclick = () => { st.date = c.dataset.d; st.view = 'day'; location.hash = `#/agenda?date=${c.dataset.d}&v=${Date.now() % 1000}`; });
-}
-
-function listView(cal, appts, reload) {
-  const rows = [...appts].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
-  cal.innerHTML = '<div class="toolbar"><div class="chips" id="stF"></div></div><div id="lt"></div>';
-  let filt = '';
-  const tbl = dataTable($('#lt', cal), {
-    rows, pageSize: 20, onRow: (a) => appointmentDetail(a, reload),
-    columns: [
-      { key: 'date', label: 'Data', render: (a) => `${fdate(a.date)} <span class="muted">${a.start}</span>`, sortVal: (a) => a.date + a.start },
-      { key: 'client_name', label: 'Cliente', render: (a) => `<b style="font-weight:500">${esc(a.client_name)}</b><div class="small muted">${esc(a.client_phone || '')}</div>` },
-      { key: 'service_name', label: 'Procedimento' }, { key: 'professional_name', label: 'Profissional' },
-      { key: 'duration', label: 'Duração', render: (a) => fdur(a.duration) },
-      { key: 'status', label: 'Status', render: (a) => statusBadge(a.status) }
-    ]
-  });
-  const chips = $('#stF', cal);
-  chips.innerHTML = [['', 'Todos'], ...Object.entries(STATUS)].map(([k, l]) => `<button class="chip ${k === filt ? 'active' : ''}" data-s="${k}">${l} (${k ? rows.filter((r) => r.status === k).length : rows.length})</button>`).join('');
-  $$('[data-s]', chips).forEach((b) => b.onclick = () => { filt = b.dataset.s; $$('[data-s]', chips).forEach((x) => x.classList.toggle('active', x === b)); tbl.update(rows.filter((r) => !filt || r.status === filt)); });
 }
 
 async function openBlocks(pros, reload) {

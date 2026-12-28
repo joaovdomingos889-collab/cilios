@@ -86,11 +86,23 @@ export async function openAppointment(appt = {}, onSaved = () => {}) {
   }
 }
 
+// Confirma o pedido e abre o WhatsApp da cliente com o aviso pronto (falta só tocar em enviar)
+export async function confirmAppointment(a) {
+  const notify = a.client_phone && a.date >= today();
+  // a aba precisa abrir no próprio clique, senão o navegador do celular bloqueia
+  const tab = notify ? window.open('', '_blank') : null;
+  try { await rest.update('appointments', a.id, { status: 'confirmado' }); } catch (e) { tab?.close(); throw e; }
+  const c = S.settings.clinic;
+  const text = [`Olá, ${a.client_name.split(' ')[0]}! 💕 Seu horário no ${c.name} está confirmado:`, `✨ ${a.service_name}`, `📅 ${fdateLong(a.date)} às ${a.start}`, c.address && `📍 ${c.address}`, 'Se precisar remarcar, é só me avisar por aqui.'].filter(Boolean).join('\n');
+  if (tab) { tab.opener = null; tab.location.href = waUrl(a.client_phone, text); }
+  toast(!notify ? 'Agendamento confirmado' : tab ? 'Confirmado! Agora é só enviar a mensagem no WhatsApp' : 'Confirmado, mas o navegador bloqueou o WhatsApp. Avise pelo ícone de WhatsApp', notify && !tab ? 'warn' : 'ok');
+}
+
 // Painel de detalhes com ações rápidas
 export function appointmentDetail(a, onChange = () => {}) {
   const editable = can('agenda', 'w') && (S.user.role !== 'profissional' || a.professional_id === S.user.professional_id);
   const clinic = S.settings.clinic;
-  const msgConfirm = `Olá, ${a.client_name.split(' ')[0]}! 💕 Confirmando seu horário no ${clinic.name}:\n✨ ${a.service_name}\n📅 ${fdateLong(a.date)} às ${a.start}\n👩 ${a.professional_name}\n📍 ${clinic.address}\nResponda SIM para confirmar.`;
+  const msgConfirm = `Olá, ${a.client_name.split(' ')[0]}! 💕 Confirmando seu horário no ${clinic.name}:\n✨ ${a.service_name}\n📅 ${fdateLong(a.date)} às ${a.start}\n👩 ${a.professional_name}${clinic.address ? `\n📍 ${clinic.address}` : ''}\nResponda SIM para confirmar.`;
   const m = modal({ title: 'Agendamento', size: '', body: `
     <div class="flex between wrap" style="margin-bottom:1rem"><div><h2 style="font-size:1.7rem">${esc(a.client_name)}</h2><span class="muted small">${esc(a.client_phone || '')} ${a.client_email ? '· ' + esc(a.client_email) : ''}</span></div>${statusBadge(a.status)}</div>
     <div class="grid g2" style="gap:.8rem">
@@ -102,7 +114,7 @@ export function appointmentDetail(a, onChange = () => {}) {
     ${a.notes ? `<div class="notice mt">${icon('info')}<span>${esc(a.notes)}</span></div>` : ''}
     <div class="small muted mt">Origem: ${a.source === 'site' ? 'Agendamento online (site)' : 'Painel'} · criado em ${esc(String(a.created_at).slice(0, 16).split(' ')[0].split('-').reverse().join('/'))}</div>
     ${editable ? `<div class="flex wrap mt2" id="quick">
-      ${a.status === 'pendente' ? `<button class="btn btn-ok btn-sm" data-st="confirmado">${icon('check')} Confirmar presença</button>` : ''}
+      ${a.status === 'pendente' ? `<button class="btn btn-ok btn-sm" data-st="confirmado">${icon('check')} Confirmar e avisar no WhatsApp</button>` : ''}
       ${['pendente', 'confirmado'].includes(a.status) ? `<button class="btn btn-primary btn-sm" data-st="concluido">${icon('sparkle')} Marcar como atendida</button>
         <button class="btn btn-ghost btn-sm" data-st="faltou">${icon('ban')} Não compareceu</button>
         <button class="btn btn-danger btn-sm" data-st="cancelado">${icon('x')} Cancelar</button>` : ''}
@@ -119,6 +131,7 @@ export function appointmentDetail(a, onChange = () => {}) {
       const method = await askPayment(a); if (!method) return; extra = method;
     }
     if (st === 'cancelado' && !(await confirmDialog(`Cancelar o agendamento de ${esc(a.client_name)}?`, { danger: true, ok: 'Cancelar agendamento' }))) return;
+    if (st === 'confirmado' && a.status === 'pendente') { b.disabled = true; try { await confirmAppointment(a); m.close(); onChange(); } catch (e) { b.disabled = false; toast(e.message, 'err'); } return; }
     try { await rest.update('appointments', a.id, { status: st, ...extra }); toast(`Status: ${STATUS[st]}`); m.close(); onChange(); }
     catch (e) { toast(e.message, 'err'); }
   });

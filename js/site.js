@@ -319,7 +319,7 @@ function renderBooking() {
         <a class="btn btn-ghost" href="#/">Voltar ao início</a></div></div>`;
   }
   const canNext = (B.step === 1 && B.service) || (B.step === 2 && B.pro !== null) || (B.step === 3 && B.date && B.time) || B.step === 4;
-  root.innerHTML = `<div class="steps">${STEPS.map((s, i) => `<span class="step ${i + 1 === B.step ? 'active' : i + 1 < B.step ? 'done' : ''}"><i>${i + 1 < B.step ? '✓' : i + 1}</i>${s}</span>`).join('')}</div>
+  root.innerHTML = `<div class="steps">${STEPS.map((s, i) => [s, i + 1]).filter(([, n]) => !(solo() && n === 2)).map(([s, n], i) => `<span class="step ${n === B.step ? 'active' : n < B.step ? 'done' : ''}"><i>${n < B.step ? '✓' : i + 1}</i>${s}</span>`).join('')}</div>
   <div class="booking"><div class="panel">${body}
     ${B.step < 5 ? `<div class="nav-row">${B.step > 1 ? `<button class="btn btn-ghost" id="bkBack">${icon('arrowL')} Voltar</button>` : '<span></span>'}<button class="btn btn-primary" id="bkNext" ${canNext ? '' : 'disabled'}>${B.step === 4 ? 'Confirmar agendamento' : 'Continuar'} ${icon('arrow')}</button></div>` : ''}
   </div>
