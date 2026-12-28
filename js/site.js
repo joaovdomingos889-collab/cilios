@@ -1,4 +1,5 @@
 import { icon, waIcon } from './icons.js';
+import { siteApi as api } from '../services/backend.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -9,14 +10,8 @@ const DOW = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sába
 const fmtDate = (s) => new Date(s + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
 const img = (src, alt = '', cls = '') => `<img src="${esc(src)}" alt="${esc(alt)}" class="${cls}" loading="lazy" onerror="this.onerror=null;this.removeAttribute('src');this.classList.add('fallback')">`;
 
-async function api(path, opts = {}) {
-  const r = await fetch('/api' + path, { headers: { 'Content-Type': 'application/json' }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || 'Não foi possível concluir. Tente novamente.');
-  return j;
-}
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3200); }
-const waLink = (text) => `https://wa.me/${INFO.clinic.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+const waLink = (text) => `https://wa.me/${String(INFO.clinic.whatsapp || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 
 let INFO;
 const solo = () => INFO.professionals.length === 1;
@@ -32,17 +27,18 @@ function renderChrome() {
   else $('#logo').innerHTML = `<b>${esc(c.name)}</b><small>${esc(c.tagline)}</small>`;
   $('#burger').innerHTML = icon('menu');
   $('#waFloat').innerHTML = waIcon;
+  $('#waFloat').hidden = !c.whatsapp; if (!c.whatsapp) $('#waFloat').style.display = 'none';
   $('#waFloat').href = waLink(`Olá, ${c.name}! Gostaria de mais informações.`);
   $('#footer').innerHTML = `<div class="container">
     <div class="cols">
-      <div><a class="logo" href="/" data-link><b>${esc(c.name)}</b><small>${esc(c.tagline)}</small></a>
+      <div><a class="logo" href="#/"><b>${esc(c.name)}</b><small>${esc(c.tagline)}</small></a>
         <p style="margin-top:1.2rem;max-width:34ch">${esc(c.slogan)}</p>
-        <div class="social"><a href="https://instagram.com/${esc(c.instagram)}" target="_blank" rel="noopener" aria-label="Instagram">${icon('instagram')}</a><a href="${waLink('Olá!')}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon('whatsapp')}</a><a href="mailto:${esc(c.email)}" aria-label="E-mail">${icon('mail')}</a></div></div>
-      <div><h4>Navegação</h4><ul><li><a href="/servicos" data-link>Serviços</a></li><li><a href="/agendar" data-link>Agendamento online</a></li><li><a href="/sobre" data-link>Sobre a clínica</a></li><li><a href="/contato" data-link>Contato</a></li></ul></div>
-      <div><h4>Contato</h4><ul><li>${esc(c.phone)}</li><li>${esc(c.email)}</li><li>@${esc(c.instagram)}</li><li>${esc(c.address)}<br>${esc(c.city)}</li></ul></div>
+        <div class="social">${c.instagram ? `<a href="https://instagram.com/${esc(c.instagram)}" target="_blank" rel="noopener" aria-label="Instagram">${icon('instagram')}</a>` : ''}${c.whatsapp ? `<a href="${waLink('Olá!')}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon('whatsapp')}</a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}" aria-label="E-mail">${icon('mail')}</a>` : ''}</div></div>
+      <div><h4>Navegação</h4><ul><li><a href="#/servicos">Serviços</a></li><li><a href="#/agendar">Agendamento online</a></li><li><a href="#/sobre">Sobre a clínica</a></li><li><a href="#/contato">Contato</a></li></ul></div>
+      <div><h4>Contato</h4><ul>${[c.phone, c.email, c.instagram && '@' + c.instagram, c.address, c.city].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('') || '<li><a href="#/contato">Envie uma mensagem</a></li>'}</ul></div>
       <div><h4>Horários</h4><ul>${hoursRows(true)}</ul></div>
     </div>
-    <div class="bottom"><span>© ${new Date().getFullYear()} ${esc(c.name)}. Todos os direitos reservados.</span><a href="/admin">Área administrativa</a></div></div>`;
+    <div class="bottom"><span>© ${new Date().getFullYear()} ${esc(c.name)}. Todos os direitos reservados.</span><a href="admin/">Área administrativa</a></div></div>`;
 }
 function hoursRows(compact) {
   const h = INFO.hours; const today = new Date().getDay();
@@ -56,10 +52,11 @@ const serviceCard = (s) => `<article class="svc-card reveal">
   <div class="ph">${img(s.photo, s.name)}<span class="tag">${esc(s.category)}</span></div>
   <div class="body"><h3>${esc(s.name)}</h3><p>${esc(s.description || s.short)}</p>
     <div class="svc-meta"><div class="price"><small>a partir de</small>${brl(s.price)}</div><span class="dur">${icon('clock')} ${dur(s.duration)}</span></div>
-    <div class="actions"><a class="btn btn-primary btn-sm" href="/agendar?servico=${s.id}" data-link>Agendar ${icon('arrow')}</a></div>
+    <div class="actions"><a class="btn btn-primary btn-sm" href="#/agendar?servico=${s.id}">Agendar ${icon('arrow')}</a></div>
   </div></article>`;
 
-const mapEmbed = () => `<iframe title="Mapa" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(INFO.clinic.maps_query || INFO.clinic.address)}&output=embed"></iframe>`;
+const hasMap = () => !!(INFO.clinic.maps_query || INFO.clinic.address);
+const mapEmbed = () => !hasMap() ? '' : `<iframe title="Mapa" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(INFO.clinic.maps_query || INFO.clinic.address)}&output=embed"></iframe>`;
 
 function baSlider(el) {
   const set = (x) => { const r = el.getBoundingClientRect(); const p = Math.max(0, Math.min(100, ((x - r.left) / r.width) * 100)); el.querySelector('.before').style.clipPath = `inset(0 ${100 - p}% 0 0)`; el.querySelector('.handle').style.left = p + '%'; };
@@ -79,8 +76,8 @@ function pageHome() {
       <span class="eyebrow">${esc(c.tagline)}</span>
       <h1>A arte de <em class="it">realçar</em> o seu olhar</h1>
       <p class="lead">${esc(c.slogan)} Extensão de cílios, lash lifting e design de sobrancelhas com técnica, delicadeza e materiais premium.</p>
-      <div class="hero-actions"><a href="/agendar" data-link class="btn btn-primary">${icon('calendar')} Agendar horário</a><a href="/servicos" data-link class="btn btn-ghost">Ver procedimentos</a></div>
-      <div class="hero-stats"><div><b>+3 mil</b><span>olhares transformados</span></div><div><b>${new Date().getFullYear() - (+c.founded || 2017)} anos</b><span>de experiência</span></div><div><b>100%</b><span>materiais hipoalergênicos</span></div></div>
+      <div class="hero-actions"><a href="#/agendar" class="btn btn-primary">${icon('calendar')} Agendar horário</a><a href="#/servicos" class="btn btn-ghost">Ver procedimentos</a></div>
+      <div class="hero-stats"><div><b>${INFO.services.length}</b><span>procedimentos</span></div>${+c.founded && +c.founded < new Date().getFullYear() ? `<div><b>${new Date().getFullYear() - c.founded} ${new Date().getFullYear() - c.founded === 1 ? 'ano' : 'anos'}</b><span>de experiência</span></div>` : ''}<div><b>24h</b><span>agendamento online</span></div></div>
     </div>
     <div class="hero-media reveal">
       <div class="img-main">${img('https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?w=1100&q=80&auto=format&fit=crop', 'Olhar com extensão de cílios')}</div>
@@ -90,7 +87,7 @@ function pageHome() {
   </div></section>
 
   <section class="section"><div class="container">
-    <div class="section-head"><div><span class="eyebrow">Procedimentos</span><h2>Beleza feita <em class="it">sob medida</em></h2></div><a href="/servicos" data-link class="link-arrow">Todos os serviços ${icon('arrow')}</a></div>
+    <div class="section-head"><div><span class="eyebrow">Procedimentos</span><h2>Beleza feita <em class="it">sob medida</em></h2></div><a href="#/servicos" class="link-arrow">Todos os serviços ${icon('arrow')}</a></div>
     <div class="grid g3">${feat.map(serviceCard).join('')}</div>
   </div></section>
 
@@ -108,28 +105,28 @@ function pageHome() {
     <p class="note">Imagens ilustrativas. As fotos são gerenciadas na Biblioteca de conteúdos do painel (categoria “Antes e depois”).</p>
   </div></section>` : ''}
 
-  <section class="section bg-rose"><div class="container">
+  ${INFO.testimonials.length ? `<section class="section bg-rose"><div class="container">
     <div class="section-head center"><span class="eyebrow">Depoimentos</span><h2>O que dizem nossas clientes</h2></div>
     <div class="grid g3">${INFO.testimonials.map((t) => `<div class="testi reveal"><div class="q">“</div><div class="stars">★★★★★</div><p>${esc(t.text)}</p><div class="who">${img(t.photo, t.name)}<div><b>${esc(t.name)}</b><small>${esc(t.service)}</small></div></div></div>`).join('')}</div>
-  </div></section>
+  </div></section>` : ''}
 
-  <section class="section"><div class="container">
+  ${c.instagram ? `<section class="section"><div class="container">
     <div class="section-head"><div><span class="eyebrow">Instagram</span><h2>@${esc(c.instagram)}</h2></div><a class="btn btn-ghost" target="_blank" rel="noopener" href="https://instagram.com/${esc(c.instagram)}">${icon('instagram')} Seguir no Instagram</a></div>
     <div class="insta">${['1519699047748-de8e457a634e', '1596462502278-27bfdc403348', '1531746020798-e6953c6e8e04', '1631214540553-ff044a3ff1d4', '1600948836101-f9ffda59d250', '1552693673-1bf958298935']
       .map((id) => `<a href="https://instagram.com/${esc(c.instagram)}" target="_blank" rel="noopener" class="reveal">${img(`https://images.unsplash.com/photo-${id}?w=400&h=400&fit=crop&q=80&auto=format`, 'Publicação do Instagram')}</a>`).join('')}</div>
-  </div></section>
+  </div></section>` : ''}
 
   <section class="section bg-rose"><div class="container loc">
-    <div class="reveal"><span class="eyebrow">Visite-nos</span><h2>Onde estamos</h2>
+    <div class="reveal"><span class="eyebrow">Visite-nos</span><h2>${c.address ? 'Onde estamos' : 'Horário de atendimento'}</h2>
       <div class="info-list">
-        <div class="info-item"><span class="ic">${icon('pin')}</span><div><b>Endereço</b><span>${esc(c.address)}<br>${esc(c.city)} · ${esc(c.zip)}</span></div></div>
-        <div class="info-item"><span class="ic">${icon('phone')}</span><div><b>Telefone &amp; WhatsApp</b><span>${esc(c.phone)}</span></div></div>
+        ${c.address ? `<div class="info-item"><span class="ic">${icon('pin')}</span><div><b>Endereço</b><span>${esc(c.address)}<br>${esc([c.city, c.zip].filter(Boolean).join(' · '))}</span></div></div>` : ''}
+        ${c.phone ? `<div class="info-item"><span class="ic">${icon('phone')}</span><div><b>Telefone &amp; WhatsApp</b><span>${esc(c.phone)}</span></div></div>` : ''}
         <div class="info-item"><span class="ic">${icon('clock')}</span><div style="flex:1"><b>Horário de funcionamento</b>${hoursRows()}</div></div>
       </div></div>
-    <div class="map reveal">${mapEmbed()}</div>
+    ${hasMap() ? `<div class="map reveal">${mapEmbed()}</div>` : ''}
   </div></section>
 
-  <section class="section"><div class="container"><div class="cta reveal"><div><span class="eyebrow">Agenda aberta</span><h2>Seu novo olhar começa com um clique.</h2></div><a href="/agendar" data-link class="btn btn-light">${icon('calendar')} Agendar horário</a></div></div></section>`;
+  <section class="section"><div class="container"><div class="cta reveal"><div><span class="eyebrow">Agenda aberta</span><h2>Seu novo olhar começa com um clique.</h2></div><a href="#/agendar" class="btn btn-light">${icon('calendar')} Agendar horário</a></div></div></section>`;
 }
 
 function pageServices(params) {
@@ -141,26 +138,26 @@ function pageServices(params) {
     <div class="section-head"><div class="filters">${cats.map((c) => `<button class="chip ${c === cur ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div><span style="color:var(--muted)">${list.length} procedimento(s)</span></div>
     <div class="grid g3">${list.map(serviceCard).join('')}</div>
   </div></section>
-  <section class="section bg-rose" style="padding:4rem 0"><div class="container" style="text-align:center"><h2>Dúvidas sobre qual técnica escolher?</h2><p class="lead" style="margin:1rem auto 2rem">Fale com nossa equipe pelo WhatsApp e receba uma indicação personalizada.</p><a class="btn btn-primary" target="_blank" rel="noopener" href="${waLink('Olá! Gostaria de ajuda para escolher um procedimento.')}">${icon('whatsapp')} Conversar no WhatsApp</a></div></section>`;
+  <section class="section bg-rose" style="padding:4rem 0"><div class="container" style="text-align:center"><h2>Dúvidas sobre qual técnica escolher?</h2><p class="lead" style="margin:1rem auto 2rem">Fale com a gente e receba uma indicação personalizada.</p>${INFO.clinic.whatsapp ? `<a class="btn btn-primary" target="_blank" rel="noopener" href="${waLink('Olá! Gostaria de ajuda para escolher um procedimento.')}">${icon('whatsapp')} Conversar no WhatsApp</a>` : '<a class="btn btn-primary" href="#/contato">Enviar mensagem</a>'}</div></section>`;
 }
 function bindServices() { $$('[data-cat]').forEach((b) => b.onclick = () => navigate(`/servicos${b.dataset.cat === 'Todos' ? '' : '?cat=' + encodeURIComponent(b.dataset.cat)}`)); }
 
 function pageAbout() {
   const c = INFO.clinic;
-  return `<section class="page-hero"><div class="container"><span class="eyebrow">Sobre a clínica</span><h1>Nossa <em class="it">história</em></h1><p class="lead">Técnica, sensibilidade e cuidado em cada detalhe desde ${esc(c.founded)}.</p></div></section>
+  return `<section class="page-hero"><div class="container"><span class="eyebrow">Sobre a clínica</span><h1>Nossa <em class="it">história</em></h1><p class="lead">Técnica, sensibilidade e cuidado em cada detalhe${c.founded ? ` desde ${esc(c.founded)}` : ''}.</p></div></section>
   <section class="section"><div class="container split">
     <div class="imgs reveal">${img('https://images.unsplash.com/photo-1600948836101-f9ffda59d250?w=900&q=80&auto=format&fit=crop', 'Ambiente do estúdio')}${img('https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=600&q=80&auto=format&fit=crop', 'Detalhe do atendimento')}</div>
     <div class="reveal"><span class="eyebrow">A marca</span><h2>Um atelier dedicado ao <em class="it">olhar</em></h2><p class="lead" style="margin-top:1.4rem">${esc(c.about)}</p>
-      <div class="timeline"><div><b>${esc(c.founded)}</b><p>Nasce o atelier, com uma cadeira e um propósito: cílios naturais, saudáveis e duradouros.</p></div><div><b>${+c.founded + 3}</b><p>Ampliação do espaço e chegada do design de sobrancelhas e brow lamination.</p></div><div><b>Hoje</b><p>${solo() ? 'Atendimento exclusivo, feito pessoalmente pela fundadora, e milhares de clientes encantadas.' : 'Uma equipe de especialistas certificadas e milhares de clientes encantadas.'}</p></div></div>
+      
     </div></div></section>
   <section class="section bg-rose"><div class="container">
     <div class="section-head center"><span class="eyebrow">${solo() ? 'Quem cuida de você' : 'Equipe'}</span><h2>${solo() ? 'Atendimento exclusivo com a fundadora' : 'Nossas profissionais'}</h2></div>
     <div class="grid ${solo() ? '' : 'g4'}" style="${solo() ? 'max-width:420px;margin:auto' : ''}">${INFO.professionals.map((p) => `<div class="team-card reveal"><div class="ph">${img(p.photo, p.name)}</div><h3>${esc(p.name)}</h3><div class="role">${esc(p.role_title || '')}</div><p>${esc(p.bio || '')}</p><div class="pills">${(p.specialties || []).map((s) => `<span class="pill">${esc(s)}</span>`).join('')}</div></div>`).join('')}</div>
   </div></section>
-  <section class="section"><div class="container">
+  ${INFO.certifications.length ? `<section class="section"><div class="container">
     <div class="section-head"><div><span class="eyebrow">Certificações</span><h2>Formação contínua</h2></div><p class="lead" style="max-width:44ch">Investimos constantemente em cursos nacionais e internacionais para oferecer as técnicas mais atuais.</p></div>
     <div class="grid g2">${INFO.certifications.map((x) => `<div class="cert reveal"><span class="ic">${icon('award')}</span><span>${esc(x)}</span></div>`).join('')}</div>
-  </div></section>
+  </div></section>` : ''}
   <section class="section bg-rose"><div class="container">
     <div class="section-head center"><span class="eyebrow">Especialidades</span><h2>O que nos torna únicas</h2></div>
     <div class="grid g3">${[['sparkle', 'Volume russo artesanal', 'Leques confeccionados à mão, fio a fio, para máximo volume com leveza.'], ['eye', 'Visagismo do olhar', 'Desenho personalizado considerando formato dos olhos, rosto e estilo.'], ['leaf', 'Saúde dos fios', 'Protocolos que preservam os cílios e sobrancelhas naturais.'], ['shield', 'Pele sensível', 'Adesivos e produtos específicos para quem tem sensibilidade.'], ['award', solo() ? 'Profissional certificada' : 'Equipe certificada', solo() ? 'Formação técnica e atualização constante em cursos nacionais e internacionais.' : 'Profissionais com formação técnica e atualização constante.'], ['heart', 'Atendimento humano', 'Escuta atenta para entender o resultado que você deseja.']]
@@ -173,10 +170,10 @@ function pageContact() {
   return `<section class="page-hero"><div class="container"><span class="eyebrow">Contato</span><h1>Vamos <em class="it">conversar</em></h1><p class="lead">Tire suas dúvidas, peça um orçamento ou agende seu horário.</p></div></section>
   <section class="section" style="padding-top:2rem"><div class="container">
     <div class="grid g4 contact-cards">
-      <a class="feature reveal" target="_blank" rel="noopener" href="${waLink('Olá! Vim pelo site.')}"><div class="ic">${icon('whatsapp')}</div><h3>WhatsApp</h3><p>${esc(c.phone)}</p></a>
-      <a class="feature reveal" target="_blank" rel="noopener" href="https://instagram.com/${esc(c.instagram)}"><div class="ic">${icon('instagram')}</div><h3>Instagram</h3><p>@${esc(c.instagram)}</p></a>
-      <a class="feature reveal" href="mailto:${esc(c.email)}"><div class="ic">${icon('mail')}</div><h3>E-mail</h3><p>${esc(c.email)}</p></a>
-      <a class="feature reveal" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.maps_query || c.address)}"><div class="ic">${icon('pin')}</div><h3>Endereço</h3><p>${esc(c.address)}</p></a>
+      ${!c.whatsapp ? '' : `<a class="feature reveal" target="_blank" rel="noopener" href="${waLink('Olá! Vim pelo site.')}"><div class="ic">${icon('whatsapp')}</div><h3>WhatsApp</h3><p>${esc(c.phone || 'Conversar agora')}</p></a>`}
+      ${!c.instagram ? '' : `<a class="feature reveal" target="_blank" rel="noopener" href="https://instagram.com/${esc(c.instagram)}"><div class="ic">${icon('instagram')}</div><h3>Instagram</h3><p>@${esc(c.instagram)}</p></a>`}
+      ${!c.email ? '' : `<a class="feature reveal" href="mailto:${esc(c.email)}"><div class="ic">${icon('mail')}</div><h3>E-mail</h3><p>${esc(c.email)}</p></a>`}
+      ${!c.address ? '' : `<a class="feature reveal" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.maps_query || c.address)}"><div class="ic">${icon('pin')}</div><h3>Endereço</h3><p>${esc(c.address)}</p></a>`}
     </div>
     <div class="loc" style="margin-top:3rem">
       <div class="panel reveal"><h3>Envie uma mensagem</h3>
@@ -188,7 +185,7 @@ function pageContact() {
           <div id="contactMsg"></div>
           <button class="btn btn-primary" type="submit">Enviar mensagem ${icon('arrow')}</button>
         </form></div>
-      <div class="map reveal">${mapEmbed()}</div>
+      ${hasMap() ? `<div class="map reveal">${mapEmbed()}</div>` : ''}
     </div>
   </div></section>`;
 }
@@ -255,9 +252,9 @@ function renderBooking() {
     body = `<div class="success"><div class="ok-ic">${icon('check')}</div><h3 style="margin-bottom:.6rem">Agendamento ${r.status === 'confirmado' ? 'confirmado' : 'recebido'}!</h3>
       <p class="lead" style="margin:0 auto 1.6rem">${r.status === 'confirmado' ? 'Seu horário está garantido.' : 'Seu horário está reservado e nossa equipe confirmará em breve.'} Código do agendamento: <b>#${r.id}</b></p>
       <div style="display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap">
-        <a class="btn btn-gold" target="_blank" rel="noopener" href="https://wa.me/${r.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}">${icon('whatsapp')} Enviar confirmação pelo WhatsApp</a>
+        ${!r.whatsapp ? '' : `<a class="btn btn-gold" target="_blank" rel="noopener" href="https://wa.me/${r.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}">${icon('whatsapp')} Enviar confirmação pelo WhatsApp</a>`}
         <button class="btn btn-ghost" id="icsBtn">${icon('calendar')} Adicionar à agenda</button>
-        <a class="btn btn-ghost" href="/" data-link>Voltar ao início</a></div></div>`;
+        <a class="btn btn-ghost" href="#/">Voltar ao início</a></div></div>`;
   }
   const canNext = (B.step === 1 && B.service) || (B.step === 2 && B.pro !== null) || (B.step === 3 && B.date && B.time) || B.step === 4;
   root.innerHTML = `<div class="steps">${STEPS.map((s, i) => `<span class="step ${i + 1 === B.step ? 'active' : i + 1 < B.step ? 'done' : ''}"><i>${i + 1 < B.step ? '✓' : i + 1}</i>${s}</span>`).join('')}</div>
@@ -320,7 +317,7 @@ function downloadIcs() {
   const r = B.result; const [h, m] = r.start.split(':').map(Number);
   const st = new Date(r.date + 'T00:00:00'); st.setHours(h, m); const en = new Date(st.getTime() + r.duration * 60000);
   const f = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Atelier//PT', 'BEGIN:VEVENT', `UID:appt-${r.id}@atelier`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(st)}`, `DTEND:${f(en)}`, `SUMMARY:${r.service} — ${INFO.clinic.name}`, `LOCATION:${INFO.clinic.address}, ${INFO.clinic.city}`, `DESCRIPTION:Profissional: ${r.professional}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Atelier//PT', 'BEGIN:VEVENT', `UID:appt-${r.id}@atelier`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(st)}`, `DTEND:${f(en)}`, `SUMMARY:${r.service} — ${INFO.clinic.name}`, `LOCATION:${[INFO.clinic.address, INFO.clinic.city].filter(Boolean).join(', ')}`, `DESCRIPTION:Profissional: ${r.professional}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'agendamento.ics'; a.click();
 }
 
@@ -332,13 +329,13 @@ const ROUTES = {
   '/sobre': { render: pageAbout, title: 'Sobre' },
   '/contato': { render: pageContact, bind: bindContact, title: 'Contato' }
 };
-function navigate(url) { history.pushState({}, '', url); route(); }
+function navigate(url) { location.hash = url; }
 function route() {
-  const { pathname, search } = location; const r = ROUTES[pathname] || ROUTES['/'];
+  const [pathname, search] = (location.hash.slice(1) || '/').split('?'); const r = ROUTES[pathname] || ROUTES['/'];
   const app = $('#app'); app.innerHTML = r.render(new URLSearchParams(search));
   r.bind && r.bind();
   document.title = (r.title ? r.title + ' — ' : '') + `${INFO.clinic.name} — ${INFO.clinic.tagline}`;
-  $$('.nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === pathname));
+  $$('.nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + pathname));
   $('#nav').classList.remove('open');
   window.scrollTo(0, 0);
   $$('.ba').forEach(baSlider);
@@ -351,11 +348,7 @@ function observe() {
   $$('.reveal').forEach((el, i) => { el.style.transitionDelay = `${(i % 4) * 80}ms`; io.observe(el); });
 }
 
-document.addEventListener('click', (e) => {
-  const a = e.target.closest('a[data-link]'); if (!a || e.ctrlKey || e.metaKey) return;
-  e.preventDefault(); navigate(a.getAttribute('href'));
-});
-window.addEventListener('popstate', route);
+window.addEventListener('hashchange', () => INFO && route());
 window.addEventListener('scroll', () => $('#header').classList.toggle('scrolled', scrollY > 30), { passive: true });
 $('#burger').onclick = () => $('#nav').classList.toggle('open');
 

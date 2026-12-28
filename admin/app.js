@@ -1,5 +1,6 @@
 // Shell do dashboard: login, sidebar, busca global e roteamento
 import { S, $, $$, esc, api, icon, can, toast, avatar, errorState, loading, cached } from './core.js';
+import { siteApi, login, logout, hasSession } from '../services/backend.js';
 
 const PAGES = [
   { id: 'overview', label: 'Visão geral', icon: 'grid', mod: 'overview', sec: 'Principal' },
@@ -32,18 +33,13 @@ function renderLogin(msg = '') {
       <div class="field"><label for="lp">Senha</label><input class="input" id="lp" type="password" name="password" autocomplete="current-password" required></div>
       <div id="loginMsg">${msg ? `<div class="notice warn">${icon('alert')}<span>${esc(msg)}</span></div>` : ''}</div>
       <button class="btn btn-primary" style="padding:.85rem" type="submit">Entrar ${icon('arrow')}</button>
-      <a href="/" class="small muted" style="text-align:center">← Voltar ao site</a>
-      <div class="demo-users"><b style="font-weight:500">Acesso de demonstração</b>
-        <button type="button" data-demo="admin@atelierlumiere.com.br|admin123">Administrador — admin@atelierlumiere.com.br / admin123</button>
-</div>
+      <a href="../" class="small muted" style="text-align:center">← Voltar ao site</a>
     </form></div></div>`;
   const f = $('#loginForm');
-  $$('[data-demo]').forEach((b) => b.onclick = () => { const [e, p] = b.dataset.demo.split('|'); f.email.value = e; f.password.value = p; });
   f.onsubmit = async (e) => {
     e.preventDefault(); const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.innerHTML = 'Entrando…';
     try {
-      const r = await api('/auth/login', { method: 'POST', body: { email: f.email.value, password: f.password.value } });
-      localStorage.setItem('al_token', r.token); boot();
+      await login(f.email.value, f.password.value); await boot();
     } catch (err) { $('#loginMsg').innerHTML = `<div class="notice warn">${icon('alert')}<span>${esc(err.message)}</span></div>`; btn.disabled = false; btn.innerHTML = `Entrar ${icon('arrow')}`; }
   };
 }
@@ -61,12 +57,12 @@ function renderShell() {
       <header class="topbar"><button class="icon-btn burger" id="burger" aria-label="Menu">${icon('menu')}</button>
         <div class="search-g">${icon('search')}<input id="gsearch" placeholder="Buscar clientes, serviços…" autocomplete="off"><div class="search-res" id="gres"></div></div>
         <div class="grow"></div>
-        <a class="btn btn-ghost btn-sm" href="/" target="_blank">${icon('eye')} Ver site</a>
+        <a class="btn btn-ghost btn-sm" href="../" target="_blank">${icon('eye')} Ver site</a>
         ${can('agenda', 'w') ? `<a class="btn btn-primary btn-sm" href="#/agenda?novo=1">${icon('plus')} Agendar</a>` : ''}
       </header>
       <main class="content" id="content"></main>
     </div></div>`;
-  $('#logout').onclick = () => { localStorage.removeItem('al_token'); renderLogin(); };
+  $('#logout').onclick = () => { logout(); S.user = null; renderLogin(); };
   const sb = $('#sidebar'), scrim = $('#scrim');
   $('#burger').onclick = () => { sb.classList.add('open'); scrim.classList.add('show'); };
   scrim.onclick = () => { sb.classList.remove('open'); scrim.classList.remove('show'); };
@@ -133,14 +129,14 @@ async function refreshBadges() {
 }
 
 async function boot() {
-  try { const pub = await fetch('/api/public/info').then((r) => r.json()); S.settings = { clinic: pub.clinic, colors: pub.colors }; applyBrand(); } catch { /* segue com padrão */ }
-  if (!localStorage.getItem('al_token')) return renderLogin();
+  try { const pub = await siteApi('/public/info'); S.settings = { clinic: pub.clinic, colors: pub.colors }; applyBrand(); } catch { /* segue com padrão */ }
+  if (!hasSession()) return renderLogin();
   try {
     const me = await api('/me'); S.user = me.user; S.perms = me.perms; S.cache = {};
     S.solo = (await cached('professionals')).filter((p) => p.active).length === 1;
     S.settings = await api('/settings');
     applyBrand(); renderShell(); route(); refreshBadges();
-  } catch (e) { renderLogin(e.status === 401 ? 'Sua sessão expirou. Entre novamente.' : e.message); }
+  } catch (e) { renderLogin(e.message); }
 }
 export function applyBrand() {
   const c = S.settings?.colors; if (!c) return;
@@ -148,6 +144,6 @@ export function applyBrand() {
   r.setProperty('--rosegold', c.rosegold); r.setProperty('--brown', c.brown); r.setProperty('--nude', c.nude); r.setProperty('--rose', c.rose);
 }
 window.addEventListener('hashchange', route);
-window.addEventListener('al:logout', () => { S.user = null; renderLogin('Sua sessão expirou. Entre novamente.'); });
+window.addEventListener('al:logout', (e) => { S.user = null; renderLogin(e.detail); });
 window.addEventListener('al:brand', () => { applyBrand(); renderShell(); route(); });
 boot();

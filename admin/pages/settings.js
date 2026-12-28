@@ -1,3 +1,4 @@
+import { changePassword } from '../../services/backend.js';
 import { S, $, $$, esc, api, rest, cached, invalidate, icon, toast, openForm, pageHead, emptyState, dataTable, tabs, can, formHtml, bindForm, readForm, brl, fdur, fdate } from '../core.js';
 
 const DOW = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -7,11 +8,11 @@ let tab = 'clinica';
 export async function render(el, ctx) {
   tab = ctx.params.get('tab') || tab;
   const w = can('configuracoes', 'w');
-  el.innerHTML = `${pageHead('Configurações', 'Identidade, contatos, horários, usuários, integrações e preferências')}
+  el.innerHTML = `${pageHead('Configurações', 'Identidade, contatos, horários, usuários e preferências')}
     ${w ? '' : `<div class="notice warn mb">${icon('lock')}<span>Seu perfil pode visualizar, mas apenas administradores alteram as configurações.</span></div>`}
     <div class="tabs" id="tabs"></div><div id="tb"></div>`;
   const items = [{ id: 'clinica', label: 'Clínica', icon: 'home' }, { id: 'marca', label: 'Marca', icon: 'sparkle' }, { id: 'horarios', label: 'Horários', icon: 'clock' }, { id: 'servicos', label: 'Serviços e preços', icon: 'tag' },
-    ...(can('usuarios') ? [{ id: 'usuarios', label: 'Usuários e permissões', icon: 'lock' }] : []), { id: 'integracoes', label: 'Integrações', icon: 'link' }, { id: 'notificacoes', label: 'Notificações', icon: 'bell' }, { id: 'preferencias', label: 'Preferências', icon: 'settings' }, { id: 'conta', label: 'Minha conta', icon: 'user' }];
+    ...(can('usuarios') ? [{ id: 'usuarios', label: 'Usuários e permissões', icon: 'lock' }] : []), { id: 'notificacoes', label: 'Notificações', icon: 'bell' }, { id: 'preferencias', label: 'Preferências', icon: 'settings' }, { id: 'conta', label: 'Minha conta', icon: 'user' }];
   if (!items.find((i) => i.id === tab)) tab = 'clinica';
   tabs($('#tabs', el), items, tab, (t) => { tab = t; draw(el); });
   await draw(el);
@@ -89,16 +90,16 @@ async function draw(el) {
     tb.innerHTML = `<div class="grid g-2-1"><div class="card"><div class="card-h"><h3>Usuários</h3><button class="btn btn-primary btn-sm" id="newU">${icon('plus')} Novo usuário</button></div><div id="ut"></div></div>
       <div class="card"><h3 class="mb">Níveis de acesso</h3>
         <div class="list small">
-          <div class="li"><span class="act-dot">${icon('shield')}</span><div class="grow"><b>Administrador</b><small style="white-space:normal">Acesso total, incluindo usuários, permissões, integrações e configurações.</small></div></div>
+          <div class="li"><span class="act-dot">${icon('shield')}</span><div class="grow"><b>Administrador</b><small style="white-space:normal">Acesso total, incluindo usuários, permissões e configurações.</small></div></div>
           <div class="li"><span class="act-dot">${icon('users')}</span><div class="grow"><b>Gerente</b><small style="white-space:normal">Opera agenda, clientes, financeiro, estoque, marketing e relatórios. Visualiza configurações.</small></div></div>
           <div class="li"><span class="act-dot">${icon('user')}</span><div class="grow"><b>Profissional</b><small style="white-space:normal">Gerencia apenas a própria agenda, consulta clientes e serviços. Sem acesso ao financeiro.</small></div></div>
         </div></div></div>`;
     const fields = (u) => [{ name: 'name', label: 'Nome', required: true }, { name: 'email', label: 'E-mail de acesso', type: 'email', required: true },
       { name: 'role', label: 'Perfil', type: 'select', required: true, placeholder: false, options: Object.entries(ROLE).map(([value, label]) => ({ value, label })) },
       { name: 'professional_id', label: 'Vincular à profissional', type: 'select', numeric: true, options: pros.map((p) => ({ value: p.id, label: p.name })), hint: 'Obrigatório para o perfil Profissional' },
-      { name: 'password', label: u.id ? 'Nova senha (deixe vazio para manter)' : 'Senha', type: 'password', required: !u.id, hint: 'Mínimo de 6 caracteres' }, { name: 'active', label: 'Acesso ativo', type: 'switch', default: 1 }];
-    const open = (u = { role: 'profissional', active: 1 }) => openForm({ title: u.id ? 'Editar usuário' : 'Novo usuário', fields: fields(u), values: u,
-      onSubmit: async (d) => { if (d.role === 'profissional' && !d.professional_id) throw new Error('Vincule o usuário a uma profissional'); if (!d.password) delete d.password; u.id ? await rest.update('users', u.id, d) : await rest.create('users', d); toast('Usuário salvo'); draw(el); },
+      { name: 'active', label: 'Acesso ativo', type: 'switch', default: 1 }];
+    const open = (u = { role: 'profissional', active: 1 }) => openForm({ title: u.id ? 'Editar usuário' : 'Novo usuário', fields: fields(u), values: u, extra: `<div class="notice mb">${icon('info')}<span>A senha é criada no Supabase (Authentication › Users › Add user), com este mesmo e-mail. Aqui você define o que a pessoa pode acessar.</span></div>`,
+      onSubmit: async (d) => { if (d.role === 'profissional' && !d.professional_id) throw new Error('Vincule o usuário a uma profissional'); u.id ? await rest.update('users', u.id, d) : await rest.create('users', d); toast('Usuário salvo'); draw(el); },
       onDelete: u.id && u.id !== S.user.id ? async () => { await rest.remove('users', u.id); toast('Usuário excluído'); draw(el); } : null });
     $('#newU', tb).onclick = () => open();
     dataTable($('#ut', tb), { rows: users, onRow: open, columns: [
@@ -109,30 +110,13 @@ async function draw(el) {
       { key: 'active', label: 'Status', render: (u) => `<span class="badge ${u.active ? 's-confirmado' : 's-faltou'}">${u.active ? 'Ativo' : 'Inativo'}</span>` }] });
   }
 
-  if (tab === 'integracoes') {
-    const i = s.integrations;
-    formSection(tb, '', [
-      { name: 'h1', type: 'html', full: true, html: `<div class="int-card"><div class="lg">${icon('whatsapp')}</div><div><h3>WhatsApp</h3><p class="small muted">Sem credenciais, o sistema usa links <b>wa.me</b> (abre o WhatsApp com a mensagem pronta). Com a <b>WhatsApp Cloud API</b> (Meta), as confirmações podem ser enviadas automaticamente.</p></div></div>` },
-      { name: 'wa_phone_number_id', label: 'Phone Number ID (Cloud API)', placeholder: 'Opcional' }, { name: 'wa_token', label: 'Token de acesso permanente', type: 'password', placeholder: i.whatsapp.token ? '•••••• (salvo)' : 'Opcional' },
-      { name: 'h2', type: 'html', full: true, html: `<hr style="border:0;border-top:1px solid var(--line);margin:.6rem 0"><div class="int-card"><div class="lg">${icon('instagram')}</div><div><h3>Instagram / Meta Business</h3><p class="small muted">Requer conta Instagram profissional vinculada a uma Página do Facebook e um token da Graph API com permissões <i>instagram_basic</i> e <i>instagram_manage_insights</i>.</p></div></div>` },
-      { name: 'ig_account_id', label: 'Instagram Business Account ID' }, { name: 'ig_token', label: 'Token de acesso', type: 'password', placeholder: i.instagram.token ? '•••••• (salvo)' : '' },
-      { name: 'h3', type: 'html', full: true, html: `<hr style="border:0;border-top:1px solid var(--line);margin:.6rem 0"><div class="int-card"><div class="lg">${icon('wallet')}</div><div><h3>Pagamentos online</h3><p class="small muted">Estrutura pronta para sinal/pré-pagamento no agendamento (Pix e cartão). Escolha o provedor para habilitar o desenvolvimento do adaptador.</p></div></div>` },
-      { name: 'pay_provider', label: 'Provedor', type: 'select', options: ['Mercado Pago', 'Stripe', 'PagSeguro', 'Asaas', 'Pagar.me'] }, { name: 'pay_key', label: 'Chave pública', placeholder: 'Opcional' }
-    ], { wa_phone_number_id: i.whatsapp.phone_number_id, ig_account_id: i.instagram.account_id, pay_provider: i.payments.provider, pay_key: i.payments.public_key }, async (d) => {
-      await save({ integrations: {
-        whatsapp: { ...i.whatsapp, phone_number_id: d.wa_phone_number_id || '', token: d.wa_token || i.whatsapp.token || '', mode: d.wa_phone_number_id ? 'api' : 'link' },
-        instagram: { ...i.instagram, account_id: d.ig_account_id || '', token: d.ig_token || i.instagram.token || '', connected: !!(d.ig_account_id && (d.ig_token || i.instagram.token)) },
-        payments: { ...i.payments, provider: d.pay_provider || '', public_key: d.pay_key || '' } } }, 'Integrações salvas');
-    }, `<div class="notice mb">${icon('shield')}<span>Credenciais ficam armazenadas no servidor e nunca são exibidas novamente. Para remover um token, salve o campo de ID vazio.</span></div>`);
-  }
-
   if (tab === 'notificacoes') formSection(tb, 'Notificações', [
     { name: 'new_booking_email', label: 'Avisar sobre novos agendamentos do site', type: 'switch', full: true },
     { name: 'daily_summary', label: 'Resumo diário da agenda', type: 'switch', full: true },
     { name: 'low_stock', label: 'Alertas de estoque baixo', type: 'switch', full: true },
     { name: 'birthday_reminder', label: 'Lembrete de aniversariantes', type: 'switch', full: true },
     { name: 'reminder_hours', label: 'Lembrete para a cliente (horas antes)', type: 'number', min: 1, max: 72 }
-  ], s.notifications, async (d) => save({ notifications: d }), `<div class="notice mb">${icon('info')}<span>Os alertas aparecem no painel (Visão geral e menu). O envio automático por e-mail/WhatsApp será ativado quando o provedor de mensagens estiver configurado em Integrações.</span></div>`);
+  ], s.notifications, async (d) => save({ notifications: d }), `<div class="notice mb">${icon('info')}<span>Os alertas aparecem no painel (Visão geral e menu). Não há envio automático por e-mail ou WhatsApp.</span></div>`);
 
   if (tab === 'preferencias') formSection(tb, 'Preferências do sistema', [
     { name: 'slot_interval', label: 'Intervalo entre horários da agenda (min)', type: 'select', placeholder: false, options: [{ value: 15, label: '15 minutos' }, { value: 30, label: '30 minutos' }, { value: 60, label: '60 minutos' }], numeric: true },
@@ -150,7 +134,7 @@ async function draw(el) {
       e.preventDefault(); const f = e.target;
       if (f.password.value.length < 6) return toast('A nova senha deve ter pelo menos 6 caracteres', 'err');
       if (f.password.value !== f.confirm.value) return toast('As senhas não conferem', 'err');
-      try { await api('/me/password', { method: 'PUT', body: { current: f.current.value, password: f.password.value } }); f.reset(); toast('Senha atualizada'); } catch (er) { toast(er.message, 'err'); }
+      try { await changePassword(f.current.value, f.password.value); f.reset(); toast('Senha atualizada'); } catch (er) { toast(er.message, 'err'); }
     };
   }
 }

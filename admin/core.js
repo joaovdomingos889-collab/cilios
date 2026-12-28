@@ -1,5 +1,6 @@
 // Núcleo do dashboard: API, estado, utilitários e componentes reutilizáveis
-import { icon } from '/js/icons.js';
+import { icon } from '../js/icons.js';
+import { painelApi, hasSession, logout } from '../services/backend.js';
 export { icon };
 
 export const S = { user: null, perms: {}, settings: null, cache: {} };
@@ -11,12 +12,9 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export function can(mod, lvl = 'r') { const v = S.perms['*'] || S.perms[mod]; return lvl === 'r' ? !!v : v === 'w'; }
 
 // ---------- API ----------
-export async function api(path, { method = 'GET', body } = {}) {
-  const r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('al_token') || ''}` }, body: body ? JSON.stringify(body) : undefined });
-  const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && !path.startsWith('/auth')) { localStorage.removeItem('al_token'); window.dispatchEvent(new Event('al:logout')); }
-  if (!r.ok) { const e = new Error(j.error || 'Erro inesperado'); e.status = r.status; throw e; }
-  return j;
+export async function api(path, opts) {
+  try { return await painelApi(path, opts); }
+  catch (e) { if (e.status === 401) { const had = hasSession(); logout(); if (had || S.user) window.dispatchEvent(new CustomEvent('al:logout', { detail: e.message })); } throw e; }
 }
 export const rest = {
   list: (res, q = {}) => api(`/${res}?${new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== null && v !== ''))}`),
@@ -111,7 +109,7 @@ export function fieldHtml(f, values = {}) {
     case 'switch': return `<div class="field ${f.full ? 'full' : ''}" data-field="${f.name}"><label class="check" style="justify-content:space-between"><span>${esc(f.label)}</span><span class="switch"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}><span></span></span></label>${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`;
     case 'checks': { const sel = (Array.isArray(v) ? v : []).map(String); input = `<div class="chips" data-checks="${f.name}">${optionsOf(f, values).map((o) => `<label class="chip ${sel.includes(String(o.value)) ? 'active' : ''}"><input type="checkbox" hidden value="${esc(o.value)}" ${sel.includes(String(o.value)) ? 'checked' : ''}>${esc(o.label)}</label>`).join('')}</div>`; break; }
     case 'tags': input = `<div class="tag-input" data-tags="${f.name}">${(Array.isArray(v) ? v : []).map((t) => `<span class="tag" data-v="${esc(t)}">${esc(t)}<button type="button">×</button></span>`).join('')}<input placeholder="${esc(f.placeholder || 'Digite e pressione Enter')}" list="${id}_dl"></div>${f.suggest ? `<datalist id="${id}_dl">${f.suggest.map((s) => `<option value="${esc(s)}">`).join('')}</datalist>` : ''}`; break;
-    case 'file': input = `<div class="file-drop" data-file="${f.name}" data-value="${esc(v)}">${v ? (/\.(mp4|webm|mov)$/i.test(v) ? `<video src="${esc(v)}" muted></video>` : `<img src="${esc(v)}" alt="">`) : icon('upload')}<div class="small">${v ? 'Clique para trocar' : 'Clique para enviar ' + (f.accept?.includes('video') ? 'imagem ou vídeo' : 'imagem')}</div><input type="file" hidden accept="${f.accept || 'image/*'}"></div>${f.allowUrl ? `<input class="input" data-file-url="${f.name}" placeholder="…ou cole a URL da imagem" value="${v && !String(v).startsWith('/uploads') ? esc(v) : ''}" style="margin-top:.4rem">` : ''}`; break;
+    case 'file': input = `<div class="file-drop" data-file="${f.name}" data-value="${esc(v)}">${v ? (/\.(mp4|webm|mov)$/i.test(v) ? `<video src="${esc(v)}" muted></video>` : `<img src="${esc(v)}" alt="">`) : icon('upload')}<div class="small">${v ? 'Clique para trocar' : 'Clique para enviar ' + (f.accept?.includes('video') ? 'imagem ou vídeo' : 'imagem')}</div><input type="file" hidden accept="${f.accept || 'image/*'}"></div>${f.allowUrl ? `<input class="input" data-file-url="${f.name}" placeholder="…ou cole a URL da imagem" value="${v && !String(v).includes('/storage/v1/object/') ? esc(v) : ''}" style="margin-top:.4rem">` : ''}`; break;
     case 'color': input = `<div class="color-sw"><input type="color" id="${id}" name="${f.name}" value="${esc(v || '#C69A8A')}"><span class="small muted">${esc(v)}</span></div>`; break;
     case 'html': return `<div class="field ${f.full ? 'full' : ''}">${lbl}${f.html}</div>`;
     case 'money': input = `<input class="input" id="${id}" type="number" step="0.01" min="0" name="${f.name}" value="${esc(v)}" ${req} placeholder="0,00">`; break;

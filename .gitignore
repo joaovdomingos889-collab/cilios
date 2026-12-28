@@ -1,5 +1,4 @@
 data/
-uploads/*
-!uploads/.gitkeep
+uploads/
 node_modules/
 *.log

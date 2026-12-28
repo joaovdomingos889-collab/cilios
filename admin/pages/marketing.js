@@ -12,7 +12,7 @@ export async function render(el) {
   tabs($('#tabs', el), [
     { id: 'calendario', label: 'Calendário editorial', icon: 'calendar' }, { id: 'conteudos', label: 'Conteúdos', icon: 'layers' },
     { id: 'biblioteca', label: 'Biblioteca', icon: 'image' }, { id: 'ideias', label: 'Ideias', icon: 'lightbulb' },
-    { id: 'campanhas', label: 'Campanhas', icon: 'target' }, { id: 'indicadores', label: 'Indicadores', icon: 'trend' }, { id: 'integracoes', label: 'Integrações', icon: 'link' }
+    { id: 'campanhas', label: 'Campanhas', icon: 'target' }, { id: 'indicadores', label: 'Indicadores', icon: 'trend' }
   ], st.tab, (t) => { st.tab = t; draw(el); });
   $('#newPost') && ($('#newPost').onclick = () => openPost({}, () => draw(el)));
   await draw(el);
@@ -21,7 +21,7 @@ export async function render(el) {
 async function draw(el) {
   const tb = $('#tb', el); tb.innerHTML = '<div class="skel" style="height:380px"></div>';
   const reload = () => draw(el);
-  try { await ({ calendario, conteudos, biblioteca, ideias, campanhas, indicadores, integracoes })[st.tab](tb, reload); }
+  try { await ({ calendario, conteudos, biblioteca, ideias, campanhas, indicadores })[st.tab](tb, reload); }
   catch (e) { tb.innerHTML = emptyState('alert', 'Erro ao carregar', e.message); }
 }
 
@@ -195,12 +195,12 @@ async function campanhas(tb, reload) {
 }
 
 async function indicadores(tb, reload) {
-  const [rows, siteAppts, integ] = await Promise.all([rest.list('social_metrics'), rest.list('appointments', { from: addDays(today(), -180), to: today() }), api('/integrations')]);
+  const [rows, siteAppts] = await Promise.all([rest.list('social_metrics'), rest.list('appointments', { from: addDays(today(), -180), to: today() })]);
   const w = can('marketing', 'w');
   const last = rows[rows.length - 1] || {}; const prev = rows[rows.length - 2] || {};
   const months = []; const d = new Date(); for (let i = 5; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); months.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`); }
   const siteByMonth = months.map((m) => siteAppts.filter((a) => a.source === 'site' && a.created_at.slice(0, 7) === m).length);
-  tb.innerHTML = `<div class="notice ${integ.instagram.connected ? '' : 'warn'} mb">${icon(integ.instagram.connected ? 'check' : 'info')}<span>${integ.instagram.connected ? 'Instagram conectado — use “Sincronizar” em Integrações para importar seguidores.' : 'Instagram não conectado. Os indicadores abaixo são <b>registros manuais</b> (copie do Instagram Insights/Meta Business Suite). “Agendamentos via site” é medido automaticamente pelo sistema.'}</span></div>
+  tb.innerHTML = `<div class="notice mb">${icon('info')}<span>Os indicadores abaixo são <b>registros manuais</b> (copie do Instagram Insights/Meta Business Suite). “Agendamentos via site” é medido automaticamente pelo sistema.</span></div>
     <div class="kpis">
       ${kpi('users', 'Seguidores', num(last.followers), last.followers && prev.followers ? `<span class="up">+${num(last.followers - prev.followers)}</span> no mês` : '')}
       ${kpi('eye', 'Alcance (mês)', num(last.reach))}${kpi('heart', 'Engajamento', pct(last.engagement || 0))}
@@ -222,23 +222,4 @@ async function indicadores(tb, reload) {
   const open = (r = { period: today().slice(0, 7) }) => openForm({ title: r.id ? 'Editar registro' : 'Registrar indicadores do mês', fields, values: r, onSubmit: async (dd) => { dd.source = 'manual'; r.id ? await rest.update('social_metrics', r.id, dd) : await rest.create('social_metrics', dd); toast('Indicadores salvos'); reload(); }, onDelete: r.id ? async () => { await rest.remove('social_metrics', r.id); reload(); } : null });
   $('#newM', tb) && ($('#newM', tb).onclick = () => open());
   dataTable($('#mt', tb), { rows: rows.slice().reverse(), onRow: w ? open : null, empty: 'Nenhum registro', columns: [{ key: 'period', label: 'Mês', render: (r) => fmonth(r.period) + '/' + r.period.slice(0, 4) }, { key: 'followers', label: 'Seguidores', render: (r) => num(r.followers) }, { key: 'reach', label: 'Alcance', render: (r) => num(r.reach) }, { key: 'engagement', label: 'Engaj.', render: (r) => pct(r.engagement) }, { key: 'likes', label: 'Curtidas', render: (r) => num(r.likes) }, { key: 'comments', label: 'Coment.', render: (r) => num(r.comments) }, { key: 'whatsapp_clicks', label: 'WhatsApp', render: (r) => num(r.whatsapp_clicks) }, { key: 'conversions', label: 'Conversões', render: (r) => num(r.conversions) }, { key: 'source', label: 'Origem', render: (r) => `<span class="tag">${r.source === 'instagram' ? 'Instagram API' : 'Manual'}</span>` }] });
-}
-
-async function integracoes(tb, reload) {
-  const s = await api('/integrations');
-  const card = (k, ic, it, actions) => `<div class="card int-card"><div class="lg">${icon(ic)}</div><div class="grow"><div class="flex between"><h3>${esc(it.name)}</h3><span class="small"><span class="dot ${it.connected ? 'on' : 'off'}"></span>${it.connected ? 'Conectado' : 'Não conectado'}</span></div><p class="small muted" style="margin:.3rem 0 .8rem">${esc(it.message)}</p><div class="small mb">Modo atual: <b style="font-weight:500">${esc(it.mode)}</b></div><div class="flex wrap">${actions}</div></div></div>`;
-  const cfg = can('configuracoes', 'w') ? `<a class="btn btn-ghost btn-sm" href="#/configuracoes?tab=integracoes">${icon('settings')} Configurar</a>` : '<span class="small muted">Apenas administradores podem configurar.</span>';
-  tb.innerHTML = `<div class="notice mb">${icon('info')}<span>Arquitetura preparada para Instagram Graph API / Meta Business e WhatsApp Cloud API. Nenhuma conexão é simulada: sem credenciais, as ações informam que a integração não está configurada.</span></div>
-    <div class="grid g2">
-      ${card('instagram', 'instagram', s.instagram, `${cfg}<button class="btn btn-primary btn-sm" data-sync="instagram">${icon('refresh')} Sincronizar seguidores</button>`)}
-      ${card('whatsapp', 'whatsapp', s.whatsapp, `${cfg}<button class="btn btn-ghost btn-sm" id="waTest">${icon('message')} Testar link</button>`)}
-      ${card('payments', 'wallet', s.payments, cfg)}
-      <div class="card int-card"><div class="lg">${icon('layers')}</div><div class="grow"><h3>Publicação automática</h3><p class="small muted" style="margin:.3rem 0 .8rem">Quando a conta Meta Business estiver conectada e aprovada para <i>content publishing</i>, publicações “Agendadas” poderão ser enviadas automaticamente. Até lá, marque como publicado após postar.</p><button class="btn btn-ghost btn-sm" data-sync="publish">${icon('upload')} Testar publicação</button></div></div>
-    </div>`;
-  $$('[data-sync]', tb).forEach((b) => b.onclick = async () => {
-    b.disabled = true;
-    try { const r = await api(`/integrations/instagram/${b.dataset.sync === 'publish' ? 'publish' : 'sync'}`, { method: 'POST', body: {} }); toast(`Sincronizado: ${num(r.followers)} seguidores (@${r.username})`); reload(); }
-    catch (e) { toast(e.message, 'warn'); } finally { b.disabled = false; }
-  });
-  $('#waTest', tb).onclick = async () => { try { const r = await api('/integrations/whatsapp/link', { method: 'POST', body: { text: 'Teste de integração do painel ✨' } }); window.open(r.url, '_blank'); } catch (e) { toast(e.message, 'err'); } };
 }
