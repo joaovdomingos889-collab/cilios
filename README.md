@@ -46,6 +46,8 @@ Abra http://localhost:8080.
 
 ```
 index.html, js/, css/     Site
+js/content.js             Passo a passo, cuidados e perguntas frequentes
+js/lash.js                Desenho do simulador de cílios
 admin/                    Painel
 services/config.js        Endereço e chave publicável do Supabase
 services/backend.js       Login, dados e envio de fotos

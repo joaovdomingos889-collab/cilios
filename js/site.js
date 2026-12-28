@@ -1,5 +1,7 @@
 import { icon, waIcon } from './icons.js';
 import { siteApi as api } from '../services/backend.js';
+import { TECHS, SHAPES, eyeSvg } from './lash.js';
+import { STEPS_HOW, CARE, ALERTS, FAQ } from './content.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -29,12 +31,13 @@ function renderChrome() {
   $('#waFloat').innerHTML = waIcon;
   $('#waFloat').hidden = !c.whatsapp; if (!c.whatsapp) $('#waFloat').style.display = 'none';
   $('#waFloat').href = waLink(`Olá, ${c.name}! Gostaria de mais informações.`);
+  $('#mbar').innerHTML = `<a class="btn btn-primary" href="#/agendar">${icon('calendar')} Agendar horário</a>${c.whatsapp ? `<a class="btn btn-wa" target="_blank" rel="noopener" aria-label="Falar no WhatsApp" href="${waLink('Olá! Vim pelo site.')}">${waIcon}</a>` : ''}`;
   $('#footer').innerHTML = `<div class="container">
     <div class="cols">
       <div><a class="logo" href="#/"><b>${esc(c.name)}</b><small>${esc(c.tagline)}</small></a>
         <p style="margin-top:1.2rem;max-width:34ch">${esc(c.slogan)}</p>
         <div class="social">${c.instagram ? `<a href="https://instagram.com/${esc(c.instagram)}" target="_blank" rel="noopener" aria-label="Instagram">${icon('instagram')}</a>` : ''}${c.whatsapp ? `<a href="${waLink('Olá!')}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon('whatsapp')}</a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}" aria-label="E-mail">${icon('mail')}</a>` : ''}</div></div>
-      <div><h4>Navegação</h4><ul><li><a href="#/servicos">Serviços</a></li><li><a href="#/agendar">Agendamento online</a></li><li><a href="#/sobre">Sobre a clínica</a></li><li><a href="#/contato">Contato</a></li></ul></div>
+      <div><h4>Navegação</h4><ul><li><a href="#/servicos">Serviços</a></li><li><a href="#/agendar">Agendamento online</a></li><li><a href="#/cuidados">Cuidados e dúvidas</a></li><li><a href="#/sobre">Sobre a clínica</a></li><li><a href="#/contato">Contato</a></li></ul></div>
       <div><h4>Contato</h4><ul>${[c.phone, c.email, c.instagram && '@' + c.instagram, c.address, c.city].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('') || '<li><a href="#/contato">Envie uma mensagem</a></li>'}</ul></div>
       <div><h4>Horários</h4><ul>${hoursRows(true)}</ul></div>
     </div>
@@ -56,7 +59,7 @@ const serviceCard = (s) => `<article class="svc-card reveal">
   </div></article>`;
 
 const hasMap = () => !!(INFO.clinic.maps_query || INFO.clinic.address);
-const mapEmbed = () => !hasMap() ? '' : `<iframe title="Mapa" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(INFO.clinic.maps_query || INFO.clinic.address)}&output=embed"></iframe>`;
+const mapEmbed = () => !hasMap() ? '' : `<iframe title="Mapa" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${mapUrl()}&z=16&output=embed"></iframe>`;
 
 function baSlider(el) {
   const set = (x) => { const r = el.getBoundingClientRect(); const p = Math.max(0, Math.min(100, ((x - r.left) / r.width) * 100)); el.querySelector('.before').style.clipPath = `inset(0 ${100 - p}% 0 0)`; el.querySelector('.handle').style.left = p + '%'; };
@@ -66,67 +69,125 @@ function baSlider(el) {
   el.addEventListener('pointerup', () => (drag = false));
 }
 
+// ---------- blocos ----------
+const techOf = (s) => TECHS.find((t) => t.match.test(s.name));
+const F = { svc: null, shape: 'gatinho' };
+const chips = (items, cur, attr) => items.map((x) => `<button type="button" class="chip ${x.id === cur ? 'active' : ''}" aria-pressed="${x.id === cur}" data-${attr}="${x.id}">${esc(x.name)}</button>`).join('');
+
+// escolha do procedimento: foto, valor e, nos cílios, o desenho do efeito
+function finder() {
+  if (!INFO.services.length) return '';
+  return `<section class="section finder" id="efeito"><div class="container">
+    <div class="section-head"><h2>Encontre o <em class="it">seu procedimento</em></h2><p class="lead">Toque em uma técnica para ver a foto, o valor e a duração. Nos cílios, dá para simular o formato.</p></div>
+    <div id="finder"></div></div></section>`;
+}
+function drawFinder() {
+  const el = $('#finder'); if (!el) return;
+  const s = INFO.services.find((x) => x.id === F.svc) || INFO.services[0]; F.svc = s.id; const t = techOf(s);
+  const sh = t && (t.own ? SHAPES[0] : SHAPES.find((x) => x.id === F.shape)); const left = $('.tech-bar', el)?.scrollLeft || 0;
+  el.innerHTML = `<div class="f-row"><span class="f-lbl" id="techLbl">Técnica</span><div class="chip-row tech-bar" role="group" aria-labelledby="techLbl">${chips(INFO.services, s.id, 'tech')}</div></div>
+    <div class="finder-grid"><div class="f-media ${t ? 'two' : ''}"><figure class="f-photo">${s.photo ? img(s.photo, s.name) : `<div class="no-photo">${eyeSvg(TECHS[0], SHAPES[0])}</div>`}</figure>${t ? `<figure class="eye-card">${eyeSvg(t, sh)}<figcaption>Simulação do efeito</figcaption></figure>` : ''}</div>
+    <div class="finder-info"><div class="f-text" aria-live="polite"><span class="f-cat">${esc(s.category || '')}</span><h3>${esc(s.name)}</h3><p>${esc(s.description || s.short || '')}</p>
+      <div class="f-meta">${t ? `<span>Intensidade <i class="dots" role="img" aria-label="${t.level} de 5">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= t.level ? 'on' : ''}"></i>`).join('')}</i></span>` : ''}<span>${icon('clock')} ${dur(s.duration)}</span></div></div>
+      ${t && !t.own ? `<div class="f-row"><span class="f-lbl">Formato</span><div class="chip-row">${chips(SHAPES, sh.id, 'shape')}</div><p class="f-hint"><b>${sh.name}:</b> ${esc(sh.text)}.</p></div>` : ''}
+      <div class="f-cta"><div class="price"><small>a partir de</small>${brl(s.price)}</div><a class="btn btn-primary" href="#/agendar?servico=${s.id}">Agendar ${icon('arrow')}</a></div></div></div>`;
+  const bar = $('.tech-bar', el); bar.scrollLeft = left; const on = $('.chip.active', bar);
+  if (bar.scrollWidth > bar.clientWidth) { const x = on.offsetLeft - bar.offsetLeft; if (x < left || x + on.offsetWidth > left + bar.clientWidth) bar.scrollTo({ left: x - 24, behavior: 'smooth' }); }
+  const again = (k, v, sel) => { F[k] = v; drawFinder(); $(sel)?.focus({ preventScroll: true }); };
+  $$('[data-tech]', el).forEach((b) => b.onclick = () => again('svc', +b.dataset.tech, `[data-tech="${b.dataset.tech}"]`));
+  $$('[data-shape]', el).forEach((b) => b.onclick = () => again('shape', b.dataset.shape, `[data-shape="${b.dataset.shape}"]`));
+}
+
+const howItWorks = () => `<section class="section bg-rose"><div class="container how">
+    <div class="how-side"><h2>Do agendamento aos <em class="it">cuidados em casa</em></h2><div class="how-img">${img('https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=900&q=80&auto=format&fit=crop', 'Toalha e produtos preparados para o atendimento')}</div></div>
+    <ol class="how-list">${STEPS_HOW.map(([t, d]) => `<li class="reveal"><div><h3>${esc(t)}</h3><p>${esc(d)}</p></div></li>`).join('')}</ol></div></section>`;
+const careCols = () => `<div class="care">${Object.values(CARE).map((c) => `<div class="care-col reveal"><span class="care-when">${esc(c.label)}</span><h3>${esc(c.title)}</h3><ul>${c.items.map((x) => `<li>${icon('check')}<span>${esc(x)}</span></li>`).join('')}</ul></div>`).join('')}</div>`;
+const faqList = (list) => `<div class="faq">${list.map(([a, b]) => `<details><summary>${esc(a)}<span aria-hidden="true">${icon('plus')}</span></summary><p>${esc(b)}</p></details>`).join('')}</div>`;
+const askLink = () => INFO.clinic.whatsapp ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="${waLink('Olá! Tenho uma dúvida.')}">${icon('whatsapp')} Perguntar no WhatsApp</a>` : '<a class="btn btn-ghost" href="#/contato">Enviar uma pergunta</a>';
+const mapUrl = () => encodeURIComponent(INFO.clinic.maps_query || [INFO.clinic.address, INFO.clinic.city].filter(Boolean).join(', '));
+function whereWeAre() {
+  const c = INFO.clinic; const has = hasMap();
+  return `<section class="section bg-rose where" id="endereco"><div class="container"><div class="section-head"><h2>${has ? 'Onde <em class="it">estamos</em>' : 'Horário de <em class="it">atendimento</em>'}</h2>${openNow()}</div>
+    <div class="where-grid ${has ? '' : 'solo'}">${has ? `<div class="map">${mapEmbed()}</div>` : ''}
+      <div class="where-card">
+        ${c.address ? `<div class="info-item"><span class="ic">${icon('pin')}</span><div><b>${esc(c.address)}</b><span>${esc([c.city, c.zip && 'CEP ' + c.zip].filter(Boolean).join(' · '))}</span></div></div>` : ''}
+        ${has ? `<div class="where-btns"><a class="btn btn-primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${mapUrl()}">${icon('pin')} Como chegar</a><a class="btn btn-ghost" target="_blank" rel="noopener" href="https://waze.com/ul?q=${mapUrl()}&navigate=yes">Abrir no Waze</a></div>` : ''}
+        ${c.phone ? `<div class="info-item"><span class="ic">${icon('phone')}</span><div><b>Telefone</b><a href="tel:+55${esc(c.phone.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''))}">${esc(c.phone)}</a></div></div>` : ''}
+        <div>${has || c.phone ? '<b class="where-h">Horário de atendimento</b>' : ''}${hoursRows()}</div>${askLink()}
+      </div></div></div></section>`;
+}
+const cta = () => `<section class="section"><div class="container"><div class="cta reveal"><div><h2>Escolha seu horário.</h2><p>A agenda mostra só o que está livre, em tempo real.</p></div><a href="#/agendar" class="btn btn-light">${icon('calendar')} Agendar horário</a></div></div></section>`;
+function openNow() {
+  const d = new Date(); const h = INFO.hours[d.getDay()]; const m = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (h.open && m >= h.start && m < h.end) return `<span class="open-now on">Aberto agora, até ${h.end}</span>`;
+  if (h.open && m < h.start) return `<span class="open-now">Abre hoje às ${h.start}</span>`;
+  for (let i = 1; i < 8; i++) { const k = (d.getDay() + i) % 7; if (INFO.hours[k].open) return `<span class="open-now">Fechado agora. Abre ${i === 1 ? 'amanhã' : DOW[k].toLowerCase()} às ${INFO.hours[k].start}</span>`; }
+  return '';
+}
+const proPhoto = (p) => p.photo ? img(p.photo, p.name) : `<div class="no-photo">${eyeSvg(TECHS[0], SHAPES[1])}</div>`;
+// próximo horário realmente livre, consultado na agenda
+let nextFree;
+const nearDay = (s) => { const d = new Date(s + 'T12:00:00'), n = new Date(); n.setHours(12, 0, 0, 0); const k = Math.round((d - n) / 864e5); return k === 0 ? 'Hoje' : k === 1 ? 'Amanhã' : `${DOW[d.getDay()]}, ${s.slice(8)}/${s.slice(5, 7)}`; };
+async function loadNext() {
+  const box = $('#nextSlot'); if (!box) return; const s = [...INFO.services].sort((a, b) => a.duration - b.duration)[0]; if (!s) return;
+  nextFree ??= (async () => { const d = new Date(); for (let i = 0; i < 2; i++) { const x = new Date(d.getFullYear(), d.getMonth() + i, 1); const days = await api(`/public/days?month=${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}&service_id=${s.id}`); if (days.length) { const sl = await api(`/public/slots?date=${days[0]}&service_id=${s.id}`); if (sl.length) return { date: days[0], time: sl[0].time }; } } return null; })();
+  try { const n = await nextFree; const el = $('#nextSlot'); if (n && el) el.innerHTML = `<small>Próximo horário livre</small><b>${nearDay(n.date)}, ${n.time}</b><small>${esc(s.name)}</small>`; }
+  catch { nextFree = undefined; /* o cartão continua com o texto padrão */ }
+}
+
 // ---------- páginas ----------
 function pageHome() {
-  const c = INFO.clinic; const feat = INFO.services.filter((s) => s.featured).slice(0, 6);
-  const gallery = INFO.gallery.length ? INFO.gallery : [];
+  const c = INFO.clinic;   const names = INFO.services.map((s) => `<span>${esc(s.name)}</span>`).join(''); const pro = solo() && INFO.professionals[0].photo && INFO.professionals[0].bio ? INFO.professionals[0] : null;
   return `
   <section class="hero"><div class="container">
-    <div class="reveal">
-      <span class="eyebrow">${esc(c.tagline)}</span>
+    <div class="hero-text">
       <h1>A arte de <em class="it">realçar</em> o seu olhar</h1>
-      <p class="lead">${esc(c.slogan)} Extensão de cílios, lash lifting e design de sobrancelhas com técnica, delicadeza e materiais premium.</p>
-      <div class="hero-actions"><a href="#/agendar" class="btn btn-primary">${icon('calendar')} Agendar horário</a><a href="#/servicos" class="btn btn-ghost">Ver procedimentos</a></div>
-      <div class="hero-stats"><div><b>${INFO.services.length}</b><span>procedimentos</span></div>${+c.founded && +c.founded < new Date().getFullYear() ? `<div><b>${new Date().getFullYear() - c.founded} ${new Date().getFullYear() - c.founded === 1 ? 'ano' : 'anos'}</b><span>de experiência</span></div>` : ''}<div><b>24h</b><span>agendamento online</span></div></div>
+      <p class="lead">${esc(c.slogan)} Cílios e sobrancelhas desenhados para o seu rosto, com hora marcada.</p>
+      <div class="hero-actions"><a href="#/agendar" class="btn btn-primary">${icon('calendar')} Agendar horário</a><button type="button" class="btn btn-ghost" data-go="efeito">Ver técnicas e valores</button></div>
+      <div class="hero-open">${openNow()}</div>
     </div>
-    <div class="hero-media reveal">
-      <div class="img-main">${img('https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?w=1100&q=80&auto=format&fit=crop', 'Olhar com extensão de cílios')}</div>
-      <div class="img-small">${img('https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=500&q=80&auto=format&fit=crop', 'Pincéis em tons rosé')}</div>
-      <div class="float-card"><span class="ic">${icon('sparkle')}</span><div><b>Agenda online</b><small>Confirme em menos de 1 minuto</small></div></div>
-    </div>
-  </div></section>
-
-  <section class="section"><div class="container">
-    <div class="section-head"><div><span class="eyebrow">Procedimentos</span><h2>Beleza feita <em class="it">sob medida</em></h2></div><a href="#/servicos" class="link-arrow">Todos os serviços ${icon('arrow')}</a></div>
-    <div class="grid g3">${feat.map(serviceCard).join('')}</div>
-  </div></section>
-
-  <section class="section bg-rose"><div class="container">
-    <div class="section-head center"><span class="eyebrow">Diferenciais</span><h2>Por que escolher o ${esc(c.name)}</h2></div>
-    <div class="grid g4">
-      ${[['eye', 'Mapeamento do olhar', 'Análise do formato dos olhos e do rosto para um resultado harmônico e exclusivo.'], ['shield', 'Biossegurança', 'Materiais esterilizados, descartáveis e protocolos rigorosos em cada atendimento.'], ['leaf', 'Produtos premium', 'Fios de seda, adesivos de alta performance e opções para pele sensível.'], ['heart', 'Experiência acolhedora', 'Ambiente calmo e reservado para você relaxar enquanto cuidamos de tudo.']]
-        .map(([i, t, d]) => `<div class="feature reveal"><div class="ic">${icon(i)}</div><h3>${t}</h3><p>${d}</p></div>`).join('')}
+    <div class="hero-media">
+      <div class="img-main">${img('https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?w=1100&q=80&auto=format&fit=crop', 'Olhar com cílios alongados')}</div>
+      <div class="img-small">${img('https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=500&q=80&auto=format&fit=crop', 'Sobrancelhas naturais desenhadas')}</div>
+      <a class="float-card" href="#/agendar"><span class="ic">${icon('calendar')}</span><span id="nextSlot"><b>Agenda online</b><small>Veja os horários livres</small></span></a>
     </div>
   </div></section>
+  <div class="ticker" aria-hidden="true"><div>${names}${names}</div></div>
 
-  ${gallery.length ? `<section class="section"><div class="container">
-    <div class="section-head"><div><span class="eyebrow">Resultados</span><h2>Antes &amp; <em class="it">depois</em></h2></div><p class="lead" style="max-width:40ch">Arraste para comparar. Cada resultado é planejado para valorizar a beleza natural.</p></div>
-    <div class="grid g4">${gallery.slice(0, 4).map((g) => `<div class="reveal"><div class="ba">${img(g.url, g.name)}${img(g.url, g.name, 'before')}<div class="handle"></div><span class="lbl l">Antes</span><span class="lbl r">Depois</span></div><div class="ba-cap">${esc(g.name)}</div></div>`).join('')}</div>
-    <p class="note">Imagens ilustrativas. As fotos são gerenciadas na Biblioteca de conteúdos do painel (categoria “Antes e depois”).</p>
-  </div></section>` : ''}
+  ${finder()}
+
+  ${howItWorks()}
+
+  ${INFO.gallery.length ? `<section class="section"><div class="container">
+    <div class="section-head"><h2>Antes &amp; <em class="it">depois</em></h2><p class="lead">Arraste para comparar.</p></div>
+    <div class="grid g4">${INFO.gallery.slice(0, 4).map((g) => `<div class="reveal"><div class="ba">${img(g.url, g.name)}${img(g.url, g.name, 'before')}<div class="handle"></div><span class="lbl l">Antes</span><span class="lbl r">Depois</span></div><div class="ba-cap">${esc(g.name)}</div></div>`).join('')}</div>
+    <p class="note">O lado “antes” é uma simulação com filtro.</p></div></section>` : ''}
+
+  ${pro ? `<section class="section"><div class="container artist"><div class="team-card"><div class="ph">${proPhoto(pro)}</div></div><div class="reveal"><h2>Quem cuida do <em class="it">seu olhar</em></h2><h3>${esc(pro.name)}</h3><p class="lead">${esc(pro.bio)}</p><a href="#/sobre" class="link-arrow">Conhecer melhor ${icon('arrow')}</a></div></div></section>` : ''}
+
+  <section class="section care-dark"><div class="container">
+    <div class="section-head"><h2>Cuidados que fazem <em class="it">durar</em></h2><a href="#/cuidados" class="link-arrow">Guia completo ${icon('arrow')}</a></div>
+    ${careCols()}</div></section>
 
   ${INFO.testimonials.length ? `<section class="section bg-rose"><div class="container">
-    <div class="section-head center"><span class="eyebrow">Depoimentos</span><h2>O que dizem nossas clientes</h2></div>
-    <div class="grid g3">${INFO.testimonials.map((t) => `<div class="testi reveal"><div class="q">“</div><div class="stars">★★★★★</div><p>${esc(t.text)}</p><div class="who">${img(t.photo, t.name)}<div><b>${esc(t.name)}</b><small>${esc(t.service)}</small></div></div></div>`).join('')}</div>
-  </div></section>` : ''}
+    <div class="section-head"><h2>O que dizem nossas clientes</h2></div>
+    <div class="grid g3">${INFO.testimonials.map((t) => `<div class="testi reveal"><div class="q">“</div><p>${esc(t.text)}</p><div class="who">${t.photo ? img(t.photo, t.name) : ''}<div><b>${esc(t.name)}</b><small>${esc(t.service)}</small></div></div></div>`).join('')}</div></div></section>` : ''}
 
-  ${c.instagram ? `<section class="section"><div class="container">
-    <div class="section-head"><div><span class="eyebrow">Instagram</span><h2>@${esc(c.instagram)}</h2></div><a class="btn btn-ghost" target="_blank" rel="noopener" href="https://instagram.com/${esc(c.instagram)}">${icon('instagram')} Seguir no Instagram</a></div>
-    <div class="insta">${['1519699047748-de8e457a634e', '1596462502278-27bfdc403348', '1531746020798-e6953c6e8e04', '1631214540553-ff044a3ff1d4', '1600948836101-f9ffda59d250', '1552693673-1bf958298935']
-      .map((id) => `<a href="https://instagram.com/${esc(c.instagram)}" target="_blank" rel="noopener" class="reveal">${img(`https://images.unsplash.com/photo-${id}?w=400&h=400&fit=crop&q=80&auto=format`, 'Publicação do Instagram')}</a>`).join('')}</div>
-  </div></section>` : ''}
+  <section class="section"><div class="container faq-wrap"><div><h2>Dúvidas <em class="it">frequentes</em></h2><p class="lead">Não achou a sua? Pergunte antes de agendar.</p>${askLink()}</div>${faqList(FAQ.slice(0, 6))}</div></section>
 
-  <section class="section bg-rose"><div class="container loc">
-    <div class="reveal"><span class="eyebrow">Visite-nos</span><h2>${c.address ? 'Onde estamos' : 'Horário de atendimento'}</h2>
-      <div class="info-list">
-        ${c.address ? `<div class="info-item"><span class="ic">${icon('pin')}</span><div><b>Endereço</b><span>${esc(c.address)}<br>${esc([c.city, c.zip].filter(Boolean).join(' · '))}</span></div></div>` : ''}
-        ${c.phone ? `<div class="info-item"><span class="ic">${icon('phone')}</span><div><b>Telefone &amp; WhatsApp</b><span>${esc(c.phone)}</span></div></div>` : ''}
-        <div class="info-item"><span class="ic">${icon('clock')}</span><div style="flex:1"><b>Horário de funcionamento</b>${hoursRows()}</div></div>
-      </div></div>
-    ${hasMap() ? `<div class="map reveal">${mapEmbed()}</div>` : ''}
-  </div></section>
+  ${c.instagram ? `<section class="section"><div class="container insta-cta"><h2>@${esc(c.instagram)}</h2><p class="lead">Acompanhe trabalhos e novidades no Instagram.</p><a class="btn btn-ghost" target="_blank" rel="noopener" href="https://instagram.com/${esc(c.instagram)}">${icon('instagram')} Seguir no Instagram</a></div></section>` : ''}
+  ${cta()}
+  ${whereWeAre()}`;
+}
+function bindHome() { drawFinder(); loadNext(); setTimeout(() => INFO.services.forEach((s) => { if (s.photo) new Image().src = s.photo; }), 1500); $$('[data-go]').forEach((b) => b.onclick = () => $('#' + b.dataset.go).scrollIntoView({ behavior: 'smooth' })); }
 
-  <section class="section"><div class="container"><div class="cta reveal"><div><span class="eyebrow">Agenda aberta</span><h2>Seu novo olhar começa com um clique.</h2></div><a href="#/agendar" class="btn btn-light">${icon('calendar')} Agendar horário</a></div></div></section>`;
+function pageCare() {
+  return `<section class="page-hero"><div class="container"><h1>Cuidados e <em class="it">dúvidas</em></h1><p class="lead">Como se preparar, o que fazer depois e quando é melhor esperar.</p></div></section>
+  <section class="section care-dark"><div class="container">${careCols()}</div></section>
+  <section class="section"><div class="container faq-wrap"><div><h2>Quando <em class="it">adiar</em></h2><p class="lead">Em algumas situações, o melhor é esperar ou falar com um médico antes.</p></div>
+    <div><ul class="alerts">${ALERTS.map((x) => `<li>${icon('info')}<span>${esc(x)}</span></li>`).join('')}</ul>
+    <p class="alert err" style="margin-top:1.4rem">Teve vermelhidão forte, inchaço, dor ou mudança na visão depois de um procedimento? Procure um oftalmologista sem esperar e avise o estúdio. Não tente arrancar os fios em casa.</p></div></div></section>
+  <section class="section bg-rose"><div class="container faq-wrap"><div><h2>Perguntas <em class="it">frequentes</em></h2><p class="lead">Estas orientações são gerais e não substituem a avaliação de um profissional de saúde.</p>${askLink()}</div>${faqList(FAQ)}</div></section>${cta()}`;
 }
 
 function pageServices(params) {
@@ -136,7 +197,7 @@ function pageServices(params) {
   return `<section class="page-hero"><div class="container"><span class="eyebrow">Serviços</span><h1>Procedimentos</h1><p class="lead">Técnicas exclusivas para cílios e sobrancelhas, com acabamento impecável e foco na saúde dos seus fios.</p></div></section>
   <section class="section" style="padding-top:2rem"><div class="container">
     <div class="section-head"><div class="filters">${cats.map((c) => `<button class="chip ${c === cur ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div><span style="color:var(--muted)">${list.length} procedimento(s)</span></div>
-    <div class="grid g3">${list.map(serviceCard).join('')}</div>
+    <div class="grid g3 svc-list">${list.map(serviceCard).join('')}</div>
   </div></section>
   <section class="section bg-rose" style="padding:4rem 0"><div class="container" style="text-align:center"><h2>Dúvidas sobre qual técnica escolher?</h2><p class="lead" style="margin:1rem auto 2rem">Fale com a gente e receba uma indicação personalizada.</p>${INFO.clinic.whatsapp ? `<a class="btn btn-primary" target="_blank" rel="noopener" href="${waLink('Olá! Gostaria de ajuda para escolher um procedimento.')}">${icon('whatsapp')} Conversar no WhatsApp</a>` : '<a class="btn btn-primary" href="#/contato">Enviar mensagem</a>'}</div></section>`;
 }
@@ -152,7 +213,7 @@ function pageAbout() {
     </div></div></section>
   <section class="section bg-rose"><div class="container">
     <div class="section-head center"><span class="eyebrow">${solo() ? 'Quem cuida de você' : 'Equipe'}</span><h2>${solo() ? 'Atendimento exclusivo com a fundadora' : 'Nossas profissionais'}</h2></div>
-    <div class="grid ${solo() ? '' : 'g4'}" style="${solo() ? 'max-width:420px;margin:auto' : ''}">${INFO.professionals.map((p) => `<div class="team-card reveal"><div class="ph">${img(p.photo, p.name)}</div><h3>${esc(p.name)}</h3><div class="role">${esc(p.role_title || '')}</div><p>${esc(p.bio || '')}</p><div class="pills">${(p.specialties || []).map((s) => `<span class="pill">${esc(s)}</span>`).join('')}</div></div>`).join('')}</div>
+    <div class="grid ${solo() ? '' : 'g4'}" style="${solo() ? 'max-width:420px;margin:auto' : ''}">${INFO.professionals.map((p) => `<div class="team-card reveal"><div class="ph">${proPhoto(p)}</div><h3>${esc(p.name)}</h3><div class="role">${esc(p.role_title || '')}</div><p>${esc(p.bio || '')}</p><div class="pills">${(p.specialties || []).map((s) => `<span class="pill">${esc(s)}</span>`).join('')}</div></div>`).join('')}</div>
   </div></section>
   ${INFO.certifications.length ? `<section class="section"><div class="container">
     <div class="section-head"><div><span class="eyebrow">Certificações</span><h2>Formação contínua</h2></div><p class="lead" style="max-width:44ch">Investimos constantemente em cursos nacionais e internacionais para oferecer as técnicas mais atuais.</p></div>
@@ -162,7 +223,8 @@ function pageAbout() {
     <div class="section-head center"><span class="eyebrow">Especialidades</span><h2>O que nos torna únicas</h2></div>
     <div class="grid g3">${[['sparkle', 'Volume russo artesanal', 'Leques confeccionados à mão, fio a fio, para máximo volume com leveza.'], ['eye', 'Visagismo do olhar', 'Desenho personalizado considerando formato dos olhos, rosto e estilo.'], ['leaf', 'Saúde dos fios', 'Protocolos que preservam os cílios e sobrancelhas naturais.'], ['shield', 'Pele sensível', 'Adesivos e produtos específicos para quem tem sensibilidade.'], ['award', solo() ? 'Profissional certificada' : 'Equipe certificada', solo() ? 'Formação técnica e atualização constante em cursos nacionais e internacionais.' : 'Profissionais com formação técnica e atualização constante.'], ['heart', 'Atendimento humano', 'Escuta atenta para entender o resultado que você deseja.']]
       .map(([i, t, d]) => `<div class="feature reveal"><div class="ic">${icon(i)}</div><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>
-  </div></section>`;
+  </div></section>
+  ${howItWorks()}${cta()}`;
 }
 
 function pageContact() {
@@ -323,9 +385,10 @@ function downloadIcs() {
 
 // ---------- roteador ----------
 const ROUTES = {
-  '/': { render: pageHome, title: '' },
+  '/': { render: pageHome, bind: bindHome, title: '' },
   '/servicos': { render: pageServices, bind: bindServices, title: 'Serviços' },
   '/agendar': { render: pageBooking, bind: renderBooking, title: 'Agendamento online' },
+  '/cuidados': { render: pageCare, title: 'Cuidados e dúvidas' },
   '/sobre': { render: pageAbout, title: 'Sobre' },
   '/contato': { render: pageContact, bind: bindContact, title: 'Contato' }
 };
@@ -336,8 +399,8 @@ function route() {
   r.bind && r.bind();
   document.title = (r.title ? r.title + ' — ' : '') + `${INFO.clinic.name} — ${INFO.clinic.tagline}`;
   $$('.nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + pathname));
-  $('#nav').classList.remove('open');
-  window.scrollTo(0, 0);
+  $('#nav').classList.remove('open'); $('#burger').setAttribute('aria-expanded', 'false'); document.body.classList.toggle('booking-page', pathname === '/agendar');
+  window.scrollTo({ top: 0, behavior: 'instant' });
   $$('.ba').forEach(baSlider);
   observe();
 }
@@ -349,8 +412,8 @@ function observe() {
 }
 
 window.addEventListener('hashchange', () => INFO && route());
-window.addEventListener('scroll', () => $('#header').classList.toggle('scrolled', scrollY > 30), { passive: true });
-$('#burger').onclick = () => $('#nav').classList.toggle('open');
+window.addEventListener('scroll', () => { $('#header').classList.toggle('scrolled', scrollY > 30); $('#mbar').classList.toggle('show', scrollY > 420); }, { passive: true });
+$('#burger').onclick = () => $('#burger').setAttribute('aria-expanded', $('#nav').classList.toggle('open'));
 
 (async () => {
   try { INFO = await api('/public/info'); renderChrome(); route(); }
